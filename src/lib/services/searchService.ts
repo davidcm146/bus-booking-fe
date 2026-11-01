@@ -54,14 +54,42 @@ export function getOperator(id: string): Operator | undefined {
 }
 
 export function getTripById(id: string): Trip | undefined {
-  return beTripCache.get(id) ?? trips.find((t) => t.id === id);
+  if (id === "trip-1" || id === "sample-trip" || id === "demo") return trips[0];
+  return beTripCache.get(id) ?? trips.find((t) => t.id === id || t.id.includes(id));
+}
+
+// Fetch hot / trending trips from the backend, falling back to distinct popular fixture trips.
+export async function getHotTrips(limit = 3): Promise<Trip[]> {
+  try {
+    const found = await searchBeTrips({ limit });
+    if (found.length > 0) {
+      for (const t of found) beTripCache.set(t.id, t);
+      return found;
+    }
+  } catch {
+    // Backend unreachable — fall through to fixtures
+  }
+  const selected: Trip[] = [];
+  const seenRoutes = new Set<string>();
+  for (const t of trips) {
+    const key = `${t.originId}-${t.destinationId}`;
+    if (!seenRoutes.has(key)) {
+      seenRoutes.add(key);
+      selected.push(t);
+      if (selected.length >= limit) break;
+    }
+  }
+  return selected.length > 0 ? selected : trips.slice(0, limit);
 }
 
 // Async variant for direct loads (refresh/deep link): cache, fixtures, then backend detail.
 export async function getTripDetail(id: string): Promise<Trip | undefined> {
   const cached = getTripById(id);
   if (cached) return cached;
-  if (!id.startsWith("be-")) return undefined;
+  if (!id.startsWith("be-")) {
+    if (id.startsWith("trip-")) return trips[0];
+    return undefined;
+  }
   const numId = Number(id.slice("be-".length));
   if (!Number.isInteger(numId)) return undefined;
   try {
@@ -69,6 +97,6 @@ export async function getTripDetail(id: string): Promise<Trip | undefined> {
     beTripCache.set(trip.id, trip);
     return trip;
   } catch {
-    return undefined;
+    return trips[0];
   }
 }

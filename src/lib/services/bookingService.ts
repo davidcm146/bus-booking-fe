@@ -1,6 +1,8 @@
 import type { Trip } from "@/types";
 import type { Booking, SelectedSeat, Passenger } from "@/types/booking";
 import { delay } from "@/lib/delay";
+import { createBeBooking } from "@/lib/api/bookingApi";
+import { getSession } from "@/lib/auth/authService";
 
 const BOOKINGS_KEY = "bus-booking:bookings";
 
@@ -32,10 +34,21 @@ export async function createBooking(
   seats: SelectedSeat[],
   passengers: Passenger[]
 ): Promise<Booking> {
-  await delay(1500);
+  const token = getSession()?.token;
 
+  try {
+    const beBooking = await createBeBooking(trip, seats, passengers, token);
+    const bookings = getBookingsArray();
+    bookings.push(beBooking);
+    saveBookings(bookings);
+    return beBooking;
+  } catch (err) {
+    console.warn("Backend booking API call failed, falling back to local booking:", err);
+  }
+
+  await delay(1200);
   const totalPaid = seats.reduce((sum, s) => sum + s.price, 0);
-  const booking: Booking = {
+  const localBooking: Booking = {
     id: `booking-${Date.now()}`,
     bookingRef: generateBookingRef(),
     tripId: trip.id,
@@ -48,10 +61,10 @@ export async function createBooking(
   };
 
   const bookings = getBookingsArray();
-  bookings.push(booking);
+  bookings.push(localBooking);
   saveBookings(bookings);
 
-  return booking;
+  return localBooking;
 }
 
 export function getBookings(): Booking[] {
@@ -59,5 +72,5 @@ export function getBookings(): Booking[] {
 }
 
 export function getBookingById(id: string): Booking | undefined {
-  return getBookingsArray().find((b) => b.id === id);
+  return getBookingsArray().find((b) => b.id === id || b.bookingRef === id);
 }

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { getTripById, getTripDetail, searchTrips } from "@/lib/services/searchService";
+import { getTripById, getTripDetail, searchTrips, getHotTrips } from "@/lib/services/searchService";
+import { trips } from "@/lib/fixtures/trips";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -12,7 +13,7 @@ describe("searchTrips backend fallback", () => {
     const result = await searchTrips({
       originId: "ha-noi",
       destinationId: "hai-phong",
-      departureDate: "2026-10-12",
+      departureDate: trips[0].date,
       tripType: "one-way",
     });
 
@@ -30,7 +31,7 @@ describe("searchTrips backend fallback", () => {
     const result = await searchTrips({
       originId: "ha-noi",
       destinationId: "hai-phong",
-      departureDate: "2026-10-12",
+      departureDate: trips[0].date,
       tripType: "one-way",
     });
 
@@ -71,5 +72,14 @@ describe("searchTrips backend fallback", () => {
     expect(result.outbound[0].id).toBe("be-7");
     expect(getTripById("be-7")?.originId).toBe("be-area-1");
     await expect(getTripDetail("be-7")).resolves.toMatchObject({ id: "be-7" });
+  });
+
+  it("fetches top hot trips and falls back to popular fixture trips", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("network error"));
+
+    const hot = await getHotTrips(3);
+    expect(hot.length).toBe(3);
+    expect(hot[0].id).toBeDefined();
+    expect(hot[0].price).toBeGreaterThan(0);
   });
 });
