@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { MapPin, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLocale } from "@/contexts/LocaleContext";
 import {
   Popover,
   PopoverContent,
@@ -30,6 +31,12 @@ interface CityComboboxProps {
   rightElement?: React.ReactNode;
 }
 
+const REGION_LABELS: Record<string, { vi: string; en: string }> = {
+  "Miền Bắc": { vi: "Miền Bắc", en: "Northern Region" },
+  "Miền Trung": { vi: "Miền Trung", en: "Central Region" },
+  "Miền Nam": { vi: "Miền Nam", en: "Southern Region" },
+};
+
 const REGIONS = ["Miền Bắc", "Miền Trung", "Miền Nam"] as const;
 
 export function CityCombobox({
@@ -44,6 +51,7 @@ export function CityCombobox({
   rightElement,
 }: CityComboboxProps) {
   const [open, setOpen] = useState(false);
+  const { locale, t } = useLocale();
 
   const selectedCity = cities.find((c) => c.id === value);
   const filteredCities = excludeId
@@ -80,16 +88,17 @@ export function CityCombobox({
         align="start"
       >
         <Command value={selectedCity?.name ?? ""}>
-          <CommandInput placeholder="Tìm tỉnh, thành phố..." />
+          <CommandInput placeholder={t("search.comboboxPlaceholder")} />
           <CommandList className="max-h-72 scroll-py-1">
             <CommandEmpty className="py-6 text-center text-xs text-muted-foreground">
-              Không tìm thấy tỉnh hoặc thành phố phù hợp.
+              {t("search.noCityFound")}
             </CommandEmpty>
             {REGIONS.map((region) => {
               const regionCities = filteredCities.filter((c) => c.region === region);
               if (regionCities.length === 0) return null;
+              const heading = REGION_LABELS[region]?.[locale] ?? region;
               return (
-                <CommandGroup key={region} heading={region} className="px-1 py-1">
+                <CommandGroup key={region} heading={heading} className="px-1 py-1">
                   {regionCities.map((city) => {
                     const isSelected = selectedCity?.id === city.id;
                     return (

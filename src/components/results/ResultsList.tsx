@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { SearchX } from "lucide-react";
 import { TripCard } from "./TripCard";
+import { useLocale } from "@/contexts/LocaleContext";
 import type { Trip, Operator } from "@/types";
 
 interface ResultsListProps {
@@ -17,19 +17,20 @@ function TripSkeleton() {
 }
 
 export function ResultsList({ trips, operators }: ResultsListProps) {
+  const { t } = useLocale();
+
   if (trips.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-border bg-muted/40 p-12 text-center sm:p-16">
         <span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary-light text-primary">
           <SearchX className="h-7 w-7" />
         </span>
-        <h3 className="mt-5 text-xl font-extrabold tracking-tight">No coaches found for this route</h3>
+        <h3 className="mt-5 text-xl font-extrabold tracking-tight">{t("results.noTrips")}</h3>
         <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-          Try a different date using the calendar above, or search a nearby city.
-          Routes run daily between major cities.
+          {t("results.noTripsDesc")}
         </p>
         <Button asChild className="mt-6">
-          <Link href="/">Search again</Link>
+          <Link href="/">{t("results.newSearch")}</Link>
         </Button>
       </div>
     );

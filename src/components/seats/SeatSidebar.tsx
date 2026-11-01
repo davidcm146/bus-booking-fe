@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { formatVND, getCityName, formatDuration } from "@/lib/format";
 import { AMENITY_CONFIG, VEHICLE_TYPE_META } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import { useLocale } from "@/contexts/LocaleContext";
 import type { Trip, Operator, VehicleType } from "@/types";
 import type { SeatData, SelectedSeat } from "@/types/booking";
 
@@ -64,9 +65,10 @@ export function RouteCard({ trip }: { trip: Trip }) {
 }
 
 export function AmenitiesCard({ trip }: { trip: Trip }) {
+  const { t } = useLocale();
   return (
     <div className={cardClass}>
-      <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Tiện ích chuyến xe</div>
+      <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{t("seats.tripAmenities")}</div>
       <div className="flex flex-col gap-2">
         {trip.amenities.map((amenity) => {
           const config = AMENITY_CONFIG[amenity];
@@ -85,12 +87,19 @@ export function AmenitiesCard({ trip }: { trip: Trip }) {
 }
 
 export function UnifiedTripSidebarCard({ operator, trip }: { operator: Operator | undefined; trip: Trip }) {
+  const { locale, t } = useLocale();
   const color = operator?.logoColor ?? "#087f5b";
   const name = operator?.name ?? trip.operatorName ?? "BusGo";
   const vehicleType: VehicleType =
     trip.vehicleType ??
     (trip.busType === "double-decker" ? "sleeper" : trip.busType === "premium" ? "limousine" : "seat");
   const meta = VEHICLE_TYPE_META[vehicleType];
+  const typeLabel =
+    vehicleType === "limousine"
+      ? t("vehicle.limousine")
+      : vehicleType === "sleeper"
+      ? t("vehicle.sleeper")
+      : t("vehicle.seat");
   const intermediateStops = trip.stops.length - 2;
 
   return (
@@ -109,7 +118,7 @@ export function UnifiedTripSidebarCard({ operator, trip }: { operator: Operator 
             <span className="font-semibold text-foreground">{operator?.rating.toFixed(1) ?? "4.8"}</span>
             <span>·</span>
             <span className="font-semibold" style={{ color: meta.color }}>
-              {meta.labelVi}
+              {typeLabel}
             </span>
           </div>
         </div>
@@ -128,7 +137,7 @@ export function UnifiedTripSidebarCard({ operator, trip }: { operator: Operator 
           </div>
         </div>
         <div className="mt-2 text-center text-[11px] font-medium text-muted-foreground">
-          {trip.date} · {formatDuration(trip.durationMinutes)} · {intermediateStops > 0 ? `${intermediateStops} điểm dừng` : "Chạy thẳng"}
+          {trip.date} · {formatDuration(trip.durationMinutes)} · {intermediateStops > 0 ? `${intermediateStops} ${t("hotTrips.stops")}` : t("results.direct")}
         </div>
       </div>
 
@@ -171,6 +180,7 @@ export function SelectionSummary({
   onContinue,
   vehicleType = "seat",
 }: SelectionSummaryProps) {
+  const { locale, t } = useLocale();
   const isLimousine = vehicleType === "limousine";
   const isSleeper = vehicleType === "sleeper";
 
@@ -184,15 +194,17 @@ export function SelectionSummary({
   return (
     <>
       <div className={`min-h-[80px] ${cardClass}`}>
-        <h4 className="mb-2.5 text-sm font-bold text-foreground">Ghế đã chọn ({selectedSeats.length})</h4>
+        <h4 className="mb-2.5 text-sm font-bold text-foreground">
+          {locale === "en" ? `Selected seats (${selectedSeats.length})` : `Ghế đã chọn (${selectedSeats.length})`}
+        </h4>
         {selectedSeats.length === 0 ? (
-          <p className="py-4 text-center text-xs text-muted-foreground">Nhấp vào ghế trống trên sơ đồ để chọn</p>
+          <p className="py-4 text-center text-xs text-muted-foreground">{t("seats.promptSelect")}</p>
         ) : (
           <div className="space-y-1">
             {selectedSeats.map((s) => {
               const seatData = seats.find((sd) => sd.label === s.label);
               const isPremium = seatData?.isPremium;
-              const deckLabel = s.deck === "lower" ? "Tầng 1 (Dưới)" : s.deck === "upper" ? "Tầng 2 (Trên)" : undefined;
+              const deckLabel = s.deck === "lower" ? t("seats.deck1") : s.deck === "upper" ? t("seats.deck2") : undefined;
 
               return (
                 <div
@@ -201,7 +213,7 @@ export function SelectionSummary({
                 >
                   <div>
                     <span className="font-bold text-foreground">
-                      Ghế {s.label}
+                      {locale === "en" ? `Seat ${s.label}` : `Ghế ${s.label}`}
                     </span>
                     {deckLabel && <span className="ml-1 text-[10px] text-muted-foreground">({deckLabel})</span>}
                     {isPremium && <span className="ml-1 rounded-sm bg-accent/20 px-1 py-0.2 text-[9px] font-bold text-accent">VIP</span>}
@@ -224,7 +236,7 @@ export function SelectionSummary({
           </div>
         )}
         <div className="mt-2.5 flex items-baseline justify-between border-t border-border pt-3">
-          <span className="text-xs font-semibold text-muted-foreground">Tổng tiền vé:</span>
+          <span className="text-xs font-semibold text-muted-foreground">{t("seats.totalPrice")}</span>
           <span className="text-2xl font-black text-foreground tabular-nums sm:text-[28px]">
             {formatVND(total)}
           </span>
@@ -244,11 +256,11 @@ export function SelectionSummary({
       >
         {selectedSeats.length > 0 ? (
           <>
-            Tiếp tục đặt vé ({selectedSeats.length} ghế)
+            {locale === "en" ? `Continue to checkout (${selectedSeats.length} seats)` : `Tiếp tục đặt vé (${selectedSeats.length} ghế)`}
             <ArrowRight className="ml-1 h-4 w-4" />
           </>
         ) : (
-          "Vui lòng chọn ghế để tiếp tục"
+          t("seats.mustSelectPrompt")
         )}
       </Button>
     </>

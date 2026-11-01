@@ -1,5 +1,5 @@
 import type { AuthSession, LogInInput, SignUpInput, User } from "@/types/auth";
-import { apiGet, languageHeaders } from "@/lib/api/client";
+import { apiGet, apiLocale, languageHeaders, setStoredLocale, type Locale } from "@/lib/api/client";
 
 export const DEMO_OPERATOR_PHONE = "+84900000010";
 // Demo credential for the seeded operator user (not a real secret).
@@ -15,6 +15,7 @@ export interface BackendUser {
   email?: string;
   phone?: string;
   role: string;
+  language?: string;
 }
 
 // Backend flattens UserResponse + token: {id, fullName, email, phone, role, ...token}.
@@ -67,11 +68,14 @@ async function postAuth(path: string, fields: Record<string, string>): Promise<A
   const user = mapUser(data);
   const session: AuthSession = { user, token: data.token };
   localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  if (data.language === "vi" || data.language === "en") {
+    setStoredLocale(data.language);
+  }
   return session;
 }
 
 export async function signUp(input: SignUpInput): Promise<AuthSession> {
-  return postAuth("/signup", { phone: input.phone, password: input.password });
+  return postAuth("/signup", { phone: input.phone, password: input.password, language: apiLocale() });
 }
 
 export async function logIn(input: LogInInput): Promise<AuthSession> {
@@ -96,6 +100,9 @@ export async function handleGoogleCallback(code: string): Promise<AuthSession> {
   const user = mapUser(data);
   const session: AuthSession = { user, token: data.token };
   localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  if (data.language === "vi" || data.language === "en") {
+    setStoredLocale(data.language);
+  }
   return session;
 }
 
@@ -124,4 +131,23 @@ export async function fetchMe(token: string): Promise<User> {
 
 export function saveSession(session: AuthSession) {
   localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+}
+
+// PUT /auth/me — persists the preferred language; the backend returns a fresh
+// token carrying the new claim, which replaces the stored session token.
+export async function updateMyLanguage(language: Locale, token: string): Promise<AuthSession> {
+  const res = await fetch(`${API_BASE}/api/v1/auth/me`, {
+    method: "PUT",
+    headers: { ...languageHeaders(), Authorization: `Bearer ${token}` },
+    body: buildFormData({ language }),
+  });
+  const json = await res.json();
+  if (!res.ok || !json.success) {
+    const msg = json.error?.message ?? "Request failed";
+    throw new Error(msg);
+  }
+  const data = json.data;
+  const session: AuthSession = { user: mapUser(data), token: data.token };
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  return session;
 }

@@ -1,5 +1,5 @@
 import type { Amenity, BusType, Trip, VehicleType } from "@/types";
-import { apiGet } from "./client";
+import { apiGet, apiLocale } from "./client";
 
 // --- Backend shapes (internal/dto/response/trip_response.go) ---
 
@@ -61,7 +61,7 @@ const dateFmt = new Intl.DateTimeFormat("en-CA", {
 
 export function pickText(t: LocalizedText | undefined, fallback = ""): string {
   if (!t) return fallback;
-  return t.vi ?? t.en ?? Object.values(t)[0] ?? fallback;
+  return t[apiLocale()] ?? t.vi ?? t.en ?? Object.values(t)[0] ?? fallback;
 }
 
 function formatHcmTime(iso: string): string {
@@ -155,6 +155,10 @@ export async function searchBeTrips(q: BeTripSearch): Promise<Trip[]> {
   params.set("limit", String(q.limit ?? 50));
   const data = await apiGet<BeTripResponse[]>(`/api/v1/trips?${params.toString()}`);
   return (Array.isArray(data) ? data : []).map(mapBeTrip);
+}
+
+export async function fetchHotTrips(limit = 3): Promise<Trip[]> {
+  return searchBeTrips({ limit });
 }
 
 export async function fetchBeTrip(id: number): Promise<Trip> {

@@ -6,6 +6,7 @@ import { SeatRow } from "./SeatRow";
 import { Button } from "@/components/ui/button";
 import { VEHICLE_TYPE_META } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import { useLocale } from "@/contexts/LocaleContext";
 import type { SeatData } from "@/types/booking";
 import type { SeatLayout, Trip, VehicleType } from "@/types";
 
@@ -28,6 +29,7 @@ export function SeatCabin({
   isWindowSeat,
   onToggle,
 }: SeatCabinProps) {
+  const { locale, t } = useLocale();
   const hasDecks = seats.some((s) => s.deck);
   const [activeDeck, setActiveDeck] = useState<"lower" | "upper">("lower");
   const [viewBothDecks, setViewBothDecks] = useState(false);
@@ -85,7 +87,7 @@ export function SeatCabin({
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-background shadow-xs">
                 <Disc className="h-4 w-4 text-foreground/70" />
               </span>
-              <span>Tài xế (Driver)</span>
+              <span>{t("seats.driver")}</span>
             </div>
 
             {/* Deck title badge */}
@@ -97,7 +99,7 @@ export function SeatCabin({
 
             {/* Entrance door */}
             <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-              <span>Cửa lên</span>
+              <span>{t("seats.entrance")}</span>
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-background shadow-xs">
                 <LogIn className="h-3.5 w-3.5 text-primary" />
               </span>
@@ -111,11 +113,11 @@ export function SeatCabin({
         {/* Column layout guide header */}
         <div className="mb-3 grid grid-cols-[24px_repeat(5,1fr)] items-center gap-2.5 text-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">
           <span />
-          <span>{vehicleType === "limousine" ? "VIP Trái" : "Cửa sổ"}</span>
-          <span>{vehicleType === "sleeper" ? "Lối đi" : vehicleType === "seat" ? "Ghế trong" : "Lối đi"}</span>
-          <span>{vehicleType === "sleeper" ? "Dãy giữa" : vehicleType === "limousine" ? "Lối đi VIP" : "Lối đi"}</span>
-          <span>{vehicleType === "sleeper" ? "Lối đi" : vehicleType === "seat" ? "Ghế trong" : "Lối đi"}</span>
-          <span>{vehicleType === "limousine" ? "VIP Phải" : "Cửa sổ"}</span>
+          <span>{vehicleType === "limousine" ? t("seats.vipLeft") : t("seats.window")}</span>
+          <span>{vehicleType === "sleeper" ? t("seats.aisle") : vehicleType === "seat" ? t("seats.middleSeat") : t("seats.aisle")}</span>
+          <span>{vehicleType === "sleeper" ? t("seats.middleAisle") : vehicleType === "limousine" ? t("seats.aisle") : t("seats.aisle")}</span>
+          <span>{vehicleType === "sleeper" ? t("seats.aisle") : vehicleType === "seat" ? t("seats.middleSeat") : t("seats.aisle")}</span>
+          <span>{vehicleType === "limousine" ? t("seats.vipRight") : t("seats.window")}</span>
         </div>
 
         {/* Rows container */}
@@ -125,7 +127,7 @@ export function SeatCabin({
 
         {/* Rear of bus */}
         <div className="mt-5 flex items-center justify-center border-t border-dashed border-border/70 pt-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60">
-          <span>Cuối xe · Rear of bus</span>
+          <span>{locale === "en" ? "Rear of coach" : "Cuối xe"}</span>
         </div>
       </div>
     );
@@ -172,7 +174,7 @@ export function SeatCabin({
               className="hidden h-7 gap-1.5 text-xs font-semibold sm:inline-flex"
             >
               <Layers className="h-3 w-3" />
-              {viewBothDecks ? "Xem từng tầng" : "Xem cả 2 tầng"}
+              {viewBothDecks ? t("seats.viewSingle") : t("seats.viewBoth")}
             </Button>
           </div>
         )}
@@ -191,7 +193,7 @@ export function SeatCabin({
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
-            <span>Tầng 1 (Dưới)</span>
+            <span>{t("seats.deck1")}</span>
             <span
               className={cn(
                 "rounded-full px-2 py-0.5 text-[10px] font-extrabold",
@@ -200,7 +202,7 @@ export function SeatCabin({
                   : "bg-muted text-muted-foreground"
               )}
             >
-              {lowerAvailable} chỗ trống
+              {lowerAvailable} {locale === "en" ? "available" : "chỗ trống"}
             </span>
           </button>
 
@@ -214,7 +216,7 @@ export function SeatCabin({
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
-            <span>Tầng 2 (Trên)</span>
+            <span>{t("seats.deck2")}</span>
             <span
               className={cn(
                 "rounded-full px-2 py-0.5 text-[10px] font-extrabold",
@@ -223,7 +225,7 @@ export function SeatCabin({
                   : "bg-muted text-muted-foreground"
               )}
             >
-              {upperAvailable} chỗ trống
+              {upperAvailable} {locale === "en" ? "available" : "chỗ trống"}
             </span>
           </button>
         </div>

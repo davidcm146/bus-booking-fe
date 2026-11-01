@@ -1,10 +1,14 @@
+"use client";
+
 import type { VehicleType } from "@/types";
+import { useLocale } from "@/contexts/LocaleContext";
 
 interface SeatLegendProps {
   readonly vehicleType?: VehicleType;
 }
 
 export function SeatLegend({ vehicleType = "seat" }: SeatLegendProps) {
+  const { t } = useLocale();
   const isLimousine = vehicleType === "limousine";
   const isSleeper = vehicleType === "sleeper";
 
@@ -27,11 +31,11 @@ export function SeatLegend({ vehicleType = "seat" }: SeatLegendProps) {
     : "border-emerald-500 bg-emerald-500/15";
 
   const items = [
-    { classNames: availableClass, label: "Còn trống" },
-    { classNames: selectedClass, label: "Đang chọn" },
-    { classNames: "border-dashed border-border-strong bg-muted/70", label: "Đã đặt" },
-    { classNames: premiumClass, label: "Ghế VIP / Đầu" },
-    { classNames: "border-border bg-muted/40", label: "Cửa sổ" },
+    { classNames: availableClass, label: t("seats.available") },
+    { classNames: selectedClass, label: t("seats.selectedSeat") },
+    { classNames: "border-dashed border-border-strong bg-muted/70", label: t("seats.booked") },
+    { classNames: premiumClass, label: t("seats.vip") },
+    { classNames: "border-border bg-muted/40", label: t("seats.window") },
   ];
 
   return (

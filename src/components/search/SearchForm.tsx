@@ -9,12 +9,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import { CityCombobox } from "./CityCombobox";
 import { useCities } from "@/hooks/useCities";
+import { useLocale } from "@/contexts/LocaleContext";
 import { todayISO } from "@/lib/format";
 import type { TripType } from "@/types";
 
 export function SearchForm() {
   const router = useRouter();
   const { cities } = useCities();
+  const { locale, t } = useLocale();
 
   const [tripType, setTripType] = useState<TripType>("one-way");
   const [originId, setOriginId] = useState<string | null>(null);
@@ -62,8 +64,8 @@ export function SearchForm() {
           handleSwap();
         }
       }}
-      title="Đổi chiều điểm đi và điểm đến"
-      aria-label="Đổi chiều điểm đi và điểm đến"
+      title={t("search.swap")}
+      aria-label={t("search.swap")}
       className="hover-rotate flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-muted/60 text-muted-foreground transition-all duration-200 ease-out hover:border-primary/50 hover:bg-primary/10 hover:text-primary active:scale-90 sm:h-7.5 sm:w-7.5 sm:rounded-xl"
     >
       <ArrowLeftRight className="h-3.5 w-3.5" />
@@ -75,8 +77,8 @@ export function SearchForm() {
       {/* Header with Title and High-contrast Mode Switcher */}
       <div className="flex flex-col gap-3.5 border-b border-border/80 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-extrabold tracking-tight sm:text-lg">Bạn muốn đi đâu?</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">Chọn điểm đi, điểm đến và thời gian khởi hành phù hợp.</p>
+          <h2 className="text-base font-extrabold tracking-tight sm:text-lg">{t("search.heading")}</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">{t("search.subheading")}</p>
         </div>
 
         {/* High-contrast, tactile switcher - full width on mobile, compact on desktop */}
@@ -91,7 +93,7 @@ export function SearchForm() {
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
-            Một chiều
+            {t("search.oneWay")}
           </button>
           <button
             type="button"
@@ -103,7 +105,7 @@ export function SearchForm() {
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
-            Khứ hồi
+            {t("search.roundTrip")}
           </button>
         </div>
       </div>
@@ -117,8 +119,8 @@ export function SearchForm() {
               cities={cities}
               value={originId}
               onChange={setOriginId}
-              placeholder="Chọn điểm đi"
-              label="Điểm xuất phát"
+              placeholder={t("search.originPlaceholder")}
+              label={t("search.origin")}
               excludeId={destinationId ?? undefined}
               rightElement={swapButton}
             />
@@ -130,8 +132,8 @@ export function SearchForm() {
               cities={cities}
               value={destinationId}
               onChange={setDestinationId}
-              placeholder="Chọn điểm đến"
-              label="Điểm đến"
+              placeholder={t("search.destinationPlaceholder")}
+              label={t("search.destination")}
               excludeId={originId ?? undefined}
             />
           </div>
@@ -148,11 +150,11 @@ export function SearchForm() {
                     <CalendarDays className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[11px] font-semibold text-muted-foreground sm:text-xs">Ngày đi</span>
+                    <span className="block text-[11px] font-semibold text-muted-foreground sm:text-xs">{t("search.departureDate")}</span>
                     <span className="mt-0.5 block truncate text-xs font-bold text-foreground tabular-nums sm:text-xs xl:text-[13px] 2xl:text-sm">
                       {(() => {
                         const d = parseISO(departureDate);
-                        return isValid(d) ? format(d, "dd/MM/yyyy") : "Chọn ngày";
+                        return isValid(d) ? format(d, "dd/MM/yyyy") : t("search.selectDate");
                       })()}
                     </span>
                   </span>
@@ -183,7 +185,7 @@ export function SearchForm() {
               type="button"
               onClick={handleSearch}
               disabled={!canSearch}
-              aria-label="Tìm chuyến xe"
+              aria-label={t("search.findCoaches")}
               className={cn(
                 "flex h-[60px] w-full items-center justify-center gap-2 rounded-2xl border border-transparent px-4 text-sm font-bold transition-[transform,background-color,box-shadow,opacity] duration-150 ease-out active:scale-[0.98] sm:h-[68px] sm:text-base",
                 canSearch
@@ -192,7 +194,7 @@ export function SearchForm() {
               )}
             >
               <Search className="h-4 w-4" />
-              <span>Tìm chuyến xe</span>
+              <span>{t("search.findCoaches")}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>
@@ -205,8 +207,8 @@ export function SearchForm() {
               cities={cities}
               value={originId}
               onChange={setOriginId}
-              placeholder="Chọn điểm đi"
-              label="Điểm xuất phát"
+              placeholder={t("search.originPlaceholder")}
+              label={t("search.origin")}
               excludeId={destinationId ?? undefined}
               rightElement={swapButton}
             />
@@ -218,8 +220,8 @@ export function SearchForm() {
               cities={cities}
               value={destinationId}
               onChange={setDestinationId}
-              placeholder="Chọn điểm đến"
-              label="Điểm đến"
+              placeholder={t("search.destinationPlaceholder")}
+              label={t("search.destination")}
               excludeId={originId ?? undefined}
             />
           </div>
@@ -236,11 +238,11 @@ export function SearchForm() {
                     <CalendarDays className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[11px] font-semibold text-muted-foreground sm:text-xs">Ngày đi</span>
+                    <span className="block text-[11px] font-semibold text-muted-foreground sm:text-xs">{t("search.departureDate")}</span>
                     <span className="mt-0.5 block truncate text-xs font-bold text-foreground tabular-nums sm:text-xs xl:text-[13px] 2xl:text-sm">
                       {(() => {
                         const d = parseISO(departureDate);
-                        return isValid(d) ? format(d, "dd/MM/yyyy") : "Chọn ngày";
+                        return isValid(d) ? format(d, "dd/MM/yyyy") : t("search.selectDate");
                       })()}
                     </span>
                   </span>
@@ -277,11 +279,11 @@ export function SearchForm() {
                     <CalendarDays className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[11px] font-semibold text-muted-foreground sm:text-xs">Ngày về</span>
+                    <span className="block text-[11px] font-semibold text-muted-foreground sm:text-xs">{t("search.returnDate")}</span>
                     <span className="mt-0.5 block truncate text-xs font-bold text-foreground tabular-nums sm:text-xs xl:text-[13px] 2xl:text-sm">
                       {(() => {
                         const d = parseISO(returnDate);
-                        return isValid(d) ? format(d, "dd/MM/yyyy") : "Chọn ngày";
+                        return isValid(d) ? format(d, "dd/MM/yyyy") : t("search.selectDate");
                       })()}
                     </span>
                   </span>
@@ -312,7 +314,7 @@ export function SearchForm() {
               type="button"
               onClick={handleSearch}
               disabled={!canSearch}
-              aria-label="Tìm chuyến xe"
+              aria-label={t("search.findCoaches")}
               className={cn(
                 "flex h-[60px] w-full items-center justify-center gap-2 rounded-2xl border border-transparent px-4 text-sm font-bold transition-[transform,background-color,box-shadow,opacity] duration-150 ease-out active:scale-[0.98] sm:h-[68px] sm:text-base",
                 canSearch
@@ -321,7 +323,7 @@ export function SearchForm() {
               )}
             >
               <Search className="h-4 w-4" />
-              <span>Tìm chuyến xe</span>
+              <span>{t("search.findCoaches")}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>
@@ -330,7 +332,7 @@ export function SearchForm() {
 
       {sameCity && (
         <p className="px-3 pb-1 pt-3 text-sm font-medium text-destructive" role="alert">
-          Vui lòng chọn 2 điểm đi và điểm đến khác nhau.
+          {locale === "en" ? "Please choose different origin and destination cities." : "Vui lòng chọn 2 điểm đi và điểm đến khác nhau."}
         </p>
       )}
     </div>

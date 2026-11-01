@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { mapBeTrip, searchBeTrips, pickText, type BeTripResponse } from "@/lib/api/tripApi";
+import { LOCALE_KEY } from "@/lib/api/client";
 import { getCityName } from "@/lib/format";
 
 const BE_TRIP: BeTripResponse = {
@@ -29,13 +30,25 @@ const BE_TRIP: BeTripResponse = {
   },
 };
 
+beforeEach(() => {
+  localStorage.setItem(LOCALE_KEY, "vi");
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 describe("pickText", () => {
-  it("prefers vi, then en, then first value", () => {
+  beforeEach(() => {
+    localStorage.removeItem(LOCALE_KEY);
+  });
+
+  it("uses the stored locale, then vi, then en, then first value", () => {
+    localStorage.setItem(LOCALE_KEY, "vi");
     expect(pickText({ vi: "A", en: "B" })).toBe("A");
+
+    localStorage.setItem(LOCALE_KEY, "en");
+    expect(pickText({ vi: "A", en: "B" })).toBe("B");
     expect(pickText({ en: "B" })).toBe("B");
     expect(pickText(undefined, "fb")).toBe("fb");
   });

@@ -29,9 +29,10 @@ import { VehicleTypePill } from "@/components/common/VehicleTypePill";
 import { ResultsList } from "./ResultsList";
 import { FilterPanel, type Filters } from "./FilterPanel";
 import { PriceCalendar } from "./PriceCalendar";
-import type { TripSearchQuery, TripSearchResult, Trip, Operator } from "@/types";
+import type { TripSearchQuery, TripSearchResult, Trip, Operator, VehicleType } from "@/types";
 import { formatVND, getCityName, formatDuration } from "@/lib/format";
 import { type SortOption, SORT_LABELS, EMPTY_FILTERS, TIME_SLOTS, TIME_SLOT_HOURS } from "@/lib/constants";
+import { useLocale } from "@/contexts/LocaleContext";
 
 interface ResultsPageShellProps {
   readonly query: TripSearchQuery;
@@ -43,6 +44,7 @@ type TripPhase = "outbound" | "return";
 
 export function ResultsPageShell({ query, initialTrips, initialOperators }: ResultsPageShellProps) {
   const router = useRouter();
+  const { locale, t } = useLocale();
   const isRoundTrip = query.tripType === "round-trip";
   const [outbound, setOutbound] = useState<Trip[]>(
     () => initialTrips?.outbound ?? getTripsByRoute(query.originId, query.destinationId, query.departureDate)
@@ -258,7 +260,7 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
           className="mb-4 inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          New search
+          {t("results.newSearch")}
         </Link>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
@@ -281,7 +283,7 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
               )}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              {isRoundTrip ? "Round trip" : "One way"} · {filteredTrips.length} {filteredTrips.length === 1 ? "coach" : "coaches"} found
+              {isRoundTrip ? t("results.roundTrip") : t("results.oneWay")} · {filteredTrips.length} {t("results.coachesFound")}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -289,19 +291,19 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
               <SheetTrigger asChild>
                 <Button variant="outline" size="lg" className="h-9 gap-1.5 rounded-xl px-3 text-[0.8125rem] font-medium lg:hidden">
                   <SlidersHorizontal className="mr-1 h-4 w-4" />
-                  Filters
+                  {t("results.filterTitle")}
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-80 overflow-y-auto">
                 <SheetHeader>
-                  <SheetTitle>Filters</SheetTitle>
+                  <SheetTitle>{t("results.filterTitle")}</SheetTitle>
                 </SheetHeader>
                 <div className="mt-4">{filterPanel}</div>
               </SheetContent>
             </Sheet>
             <Select value={sort} onValueChange={(val) => setSort(val as SortOption)}>
               <SelectTrigger variant="outline" size="lg" className="h-9 w-fit gap-1.5 rounded-xl px-3 text-[0.8125rem] font-medium">
-                <span className="text-muted-foreground mr-1">Sort by:</span>
+                <span className="text-muted-foreground mr-1">{t("results.sortBy")}</span>
                 <SelectValue placeholder={SORT_LABELS[sort]}>{SORT_LABELS[sort]}</SelectValue>
               </SelectTrigger>
               <SelectContent align="end">
@@ -323,7 +325,7 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
           (filters.amenities && filters.amenities.length > 0) ||
           filters.onlyAvailable) && (
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
-            <span className="text-[11px] font-bold text-muted-foreground">Đang lọc:</span>
+            <span className="text-[11px] font-bold text-muted-foreground">{t("results.filtering")}</span>
 
             {/* Vehicle types chips */}
             {filters.vehicleTypes?.map((vt) => (
@@ -338,7 +340,7 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
                 }
                 className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-xs font-semibold text-foreground shadow-2xs transition-transform duration-150 ease-out active:scale-[0.96] hover:border-destructive hover:text-destructive"
               >
-                <span>{vt === "limousine" ? "Limousine VIP" : vt === "sleeper" ? "Giường nằm" : "Ghế ngồi"}</span>
+                <span>{vt === "limousine" ? t("vehicle.limousine") : vt === "sleeper" ? t("vehicle.sleeper") : t("vehicle.seat")}</span>
                 <span className="text-muted-foreground hover:text-destructive">×</span>
               </button>
             ))}
@@ -346,6 +348,7 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
             {/* Time of day chips */}
             {filters.timeOfDay.map((slot) => {
               const info = TIME_SLOTS.find((s) => s.value === slot);
+              const slotLabel = locale === "en" ? info?.label ?? slot : info?.labelVi ?? slot;
               return (
                 <button
                   key={slot}
@@ -358,7 +361,7 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
                   }
                   className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-xs font-semibold text-foreground shadow-2xs transition-transform duration-150 ease-out active:scale-[0.96] hover:border-destructive hover:text-destructive"
                 >
-                  <span>{info?.labelVi ?? slot}</span>
+                  <span>{slotLabel}</span>
                   <span className="text-muted-foreground hover:text-destructive">×</span>
                 </button>
               );
@@ -371,7 +374,7 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
                 onClick={() => setFilters({ ...filters, maxPrice: null })}
                 className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-xs font-semibold text-foreground shadow-2xs transition-transform duration-150 ease-out active:scale-[0.96] hover:border-destructive hover:text-destructive"
               >
-                <span>Tối đa {formatVND(filters.maxPrice)}</span>
+                <span>{t("results.maxPriceChip")} {formatVND(filters.maxPrice)}</span>
                 <span className="text-muted-foreground hover:text-destructive">×</span>
               </button>
             )}
@@ -422,7 +425,7 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
                 onClick={() => setFilters({ ...filters, onlyAvailable: false })}
                 className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-xs font-semibold text-foreground shadow-2xs transition-transform duration-150 ease-out active:scale-[0.96] hover:border-destructive hover:text-destructive"
               >
-                <span>Chỉ còn chỗ</span>
+                <span>{t("results.onlyAvailableChip")}</span>
                 <span className="text-muted-foreground hover:text-destructive">×</span>
               </button>
             )}
@@ -433,7 +436,7 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
               onClick={() => setFilters(EMPTY_FILTERS)}
               className="text-xs text-muted-foreground hover:text-destructive"
             >
-              Xóa tất cả
+              {t("results.clearAll")}
             </Button>
           </div>
         )}
@@ -607,6 +610,11 @@ function SelectableTripCard({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const { t } = useLocale();
+  const seatsLow = trip.availableSeats <= 5 && trip.availableSeats > 0;
+  const hasStops = trip.stops.length > 2;
+  const opName = trip.operatorName ?? operator?.name ?? t("hotTrips.operator");
+
   const vehicleType: VehicleType =
     trip.vehicleType ??
     (trip.busType === "double-decker" ? "sleeper" : trip.busType === "premium" ? "limousine" : "seat");
@@ -638,10 +646,10 @@ function SelectableTripCard({
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white text-xs font-bold shadow-2xs"
               style={{ backgroundColor: operator?.logoColor ?? "#64748b" }}
             >
-              {operator?.name.charAt(0) ?? "B"}
+              {opName.charAt(0) ?? "B"}
             </div>
             <p className="truncate text-xs font-bold text-foreground">
-              {operator?.name ?? "Nhà xe"}
+              {opName}
             </p>
           </div>
           <div className="shrink-0">
@@ -662,7 +670,7 @@ function SelectableTripCard({
               <span className="absolute size-1.5 rounded-full bg-primary" />
             </div>
             <span className="text-[10px] text-muted-foreground/80">
-              {hasStops ? `${trip.stops.length - 2} điểm dừng` : "Chạy thẳng"}
+              {hasStops ? `${trip.stops.length - 2} ${t("hotTrips.stops")}` : t("results.direct")}
             </span>
           </div>
 
@@ -680,11 +688,11 @@ function SelectableTripCard({
             <div className="mt-0.5 flex items-center gap-1.5">
               {seatsLow ? (
                 <span className="text-[11px] font-semibold text-destructive">
-                  Chỉ còn {trip.availableSeats} chỗ
+                  {t("results.onlySeatsLeft", { count: trip.availableSeats })}
                 </span>
               ) : (
                 <span className="text-[11px] text-muted-foreground font-medium">
-                  Còn {trip.availableSeats} chỗ
+                  {t("results.seatsLeft", { count: trip.availableSeats })}
                 </span>
               )}
             </div>
@@ -702,10 +710,10 @@ function SelectableTripCard({
             {selected ? (
               <>
                 <Check className="mr-1 h-3.5 w-3.5" />
-                Đã chọn
+                {t("results.selected")}
               </>
             ) : (
-              "Chọn xe"
+              t("results.selectCoach")
             )}
           </Button>
         </div>
@@ -720,7 +728,7 @@ function SelectableTripCard({
               className="flex h-12 w-12 items-center justify-center rounded-xl text-white shadow-sm"
               style={{ backgroundColor: operator?.logoColor ?? "#64748b" }}
             >
-              <span className="text-lg font-bold">{operator?.name.charAt(0) ?? "B"}</span>
+              <span className="text-lg font-bold">{opName.charAt(0) ?? "B"}</span>
             </div>
           </div>
           <div className="flex items-center gap-4">
@@ -737,7 +745,7 @@ function SelectableTripCard({
                 <div className="absolute -top-1 right-0 h-2 w-2 rounded-full border-2 border-primary bg-background" />
               </div>
               <p className="mt-1 text-muted-foreground text-[11px]">
-                {hasStops ? `${trip.stops.length - 2} điểm dừng` : "Chạy thẳng"}
+                {hasStops ? `${trip.stops.length - 2} ${t("hotTrips.stops")}` : t("results.direct")}
               </p>
             </div>
             <div className="text-center">
@@ -756,7 +764,7 @@ function SelectableTripCard({
             </span>
             {seatsLow && (
               <span className="text-xs font-semibold text-destructive">
-                Chỉ còn {trip.availableSeats} chỗ
+                {t("results.onlySeatsLeft", { count: trip.availableSeats })}
               </span>
             )}
           </div>
@@ -772,10 +780,10 @@ function SelectableTripCard({
             {selected ? (
               <>
                 <Check className="mr-1 h-3.5 w-3.5" />
-                Đã chọn
+                {t("results.selected")}
               </>
             ) : (
-              "Chọn xe"
+              t("results.selectCoach")
             )}
           </Button>
         </div>

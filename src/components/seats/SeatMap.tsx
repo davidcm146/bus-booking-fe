@@ -11,6 +11,7 @@ import { UnifiedTripSidebarCard, SelectionSummary } from "./SeatSidebar";
 import { getSeatAvailability } from "@/lib/services/seatService";
 import { getOperator } from "@/lib/services/searchService";
 import { useBooking } from "@/hooks/useBooking";
+import { useLocale } from "@/contexts/LocaleContext";
 import type { Trip, SeatLayout } from "@/types";
 import type { SeatData, SelectedSeat } from "@/types/booking";
 import { getSeatPrice } from "@/lib/format";
@@ -26,6 +27,8 @@ export function SeatMap({ trip }: SeatMapProps) {
   const [seats, setSeats] = useState<SeatData[]>([]);
   const [loading, setLoading] = useState(true);
   const operator = getOperator(trip.operatorId);
+
+  const { locale, t } = useLocale();
 
   useEffect(() => {
     setTrip(trip);
@@ -102,10 +105,10 @@ export function SeatMap({ trip }: SeatMapProps) {
           <div>
             <p className="flex items-center gap-2 text-sm font-bold text-primary">
               <BusFront className="h-4 w-4" />
-              Chọn chỗ ngồi · Seat selection
+              {t("seats.selectionTag")}
             </p>
-            <h1 className="mt-1 text-3xl font-extrabold tracking-[-0.04em] sm:text-4xl">Chọn vị trí ngồi của bạn</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Sơ đồ ghế tự động cập nhật theo thời gian thực.</p>
+            <h1 className="mt-1 text-3xl font-extrabold tracking-[-0.04em] sm:text-4xl">{t("seats.title")}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{t("seats.subtitle")}</p>
           </div>
         </div>
 
@@ -115,7 +118,7 @@ export function SeatMap({ trip }: SeatMapProps) {
             <div className="rounded-3xl border border-border bg-surface p-4 shadow-card sm:p-7">
               <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between">
                 <h3 className="flex items-center gap-2 text-base font-bold sm:text-lg">
-                  Sơ đồ xe
+                  {locale === "en" ? "Coach layout" : "Sơ đồ xe"}
                   <VehicleTypePill type={resolvedVehicleType} />
                 </h3>
                 <SeatLegend vehicleType={resolvedVehicleType} />

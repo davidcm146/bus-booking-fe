@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AmenityList } from "@/components/common/AmenityIcons";
 import { VehicleTypePill } from "@/components/common/VehicleTypePill";
+import { useLocale } from "@/contexts/LocaleContext";
 import type { Trip, Operator, VehicleType } from "@/types";
 import { formatVND, getCityName, formatDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -17,8 +18,10 @@ interface TripCardProps {
 
 export function TripCard({ trip, operator }: TripCardProps) {
   const router = useRouter();
+  const { t } = useLocale();
   const seatsLow = trip.availableSeats <= 5 && trip.availableSeats > 0;
   const hasStops = trip.stops.length > 2;
+  const opName = trip.operatorName ?? operator?.name ?? t("hotTrips.operator");
 
   const vehicleType: VehicleType =
     trip.vehicleType ??
@@ -56,7 +59,7 @@ export function TripCard({ trip, operator }: TripCardProps) {
             </div>
             <div className="min-w-0">
               <p className="truncate text-xs font-bold text-foreground">
-                {operator?.name ?? "Nhà xe"}
+                {opName}
               </p>
               {operator && operator.totalReviews > 0 && (
                 <div className="flex items-center gap-1 text-[11px] text-muted-foreground font-semibold">
@@ -85,7 +88,7 @@ export function TripCard({ trip, operator }: TripCardProps) {
               <span className="absolute size-1.5 rounded-full bg-primary" />
             </div>
             <span className="text-[10px] text-muted-foreground/80">
-              {hasStops ? `${trip.stops.length - 2} điểm dừng` : "Chạy thẳng"}
+              {hasStops ? `${trip.stops.length - 2} ${t("hotTrips.stops")}` : t("results.direct")}
             </span>
           </div>
 
@@ -104,11 +107,11 @@ export function TripCard({ trip, operator }: TripCardProps) {
             <div className="mt-0.5 flex items-center gap-1.5">
               {seatsLow ? (
                 <span className="text-[11px] font-semibold text-destructive">
-                  Chỉ còn {trip.availableSeats} chỗ
+                  {t("results.onlySeatsLeft", { count: trip.availableSeats })}
                 </span>
               ) : (
                 <span className="text-[11px] text-muted-foreground font-medium">
-                  Còn {trip.availableSeats} chỗ
+                  {t("results.seatsLeft", { count: trip.availableSeats })}
                 </span>
               )}
             </div>
@@ -127,7 +130,7 @@ export function TripCard({ trip, operator }: TripCardProps) {
               router.push(`/trips/${trip.id}/seats`);
             }}
           >
-            <span>Chọn ghế</span>
+            <span>{t("results.selectSeat")}</span>
             <ArrowRight className="h-3.5 w-3.5 ml-1" />
           </Button>
         </div>
@@ -144,7 +147,7 @@ export function TripCard({ trip, operator }: TripCardProps) {
               style={{ backgroundColor: operator?.logoColor ?? "#64748b" }}
             >
               <span className="text-lg font-bold">
-                {operator?.name.charAt(0) ?? "B"}
+                {opName.charAt(0) ?? "B"}
               </span>
             </div>
             {operator && operator.totalReviews > 0 && (
@@ -172,7 +175,7 @@ export function TripCard({ trip, operator }: TripCardProps) {
                 <div className="absolute -top-1 right-0 h-2 w-2 rounded-full border-2 border-primary bg-background" />
               </div>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                {hasStops ? `${trip.stops.length - 2} điểm dừng` : "Chạy thẳng"}
+                {hasStops ? `${trip.stops.length - 2} ${t("hotTrips.stops")}` : t("results.direct")}
               </p>
             </div>
 
@@ -197,13 +200,13 @@ export function TripCard({ trip, operator }: TripCardProps) {
           <div className="flex items-center gap-1.5">
             {seatsLow && (
               <span className="text-xs font-semibold text-destructive">
-                Chỉ còn {trip.availableSeats} chỗ
+                {t("results.onlySeatsLeft", { count: trip.availableSeats })}
               </span>
             )}
             {!seatsLow && trip.availableSeats > 0 && (
               <span className="flex items-center gap-0.5 text-xs text-muted-foreground">
                 <Users className="h-3 w-3" />
-                Còn {trip.availableSeats} chỗ
+                {t("results.seatsLeft", { count: trip.availableSeats })}
               </span>
             )}
           </div>
@@ -220,7 +223,7 @@ export function TripCard({ trip, operator }: TripCardProps) {
               router.push(`/trips/${trip.id}/seats`);
             }}
           >
-            <span>Chọn ghế</span>
+            <span>{t("results.selectSeat")}</span>
             <ArrowRight className="ml-1 h-3.5 w-3.5" />
           </Button>
         </div>

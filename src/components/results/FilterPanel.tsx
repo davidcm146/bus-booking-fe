@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { useLocale } from "@/contexts/LocaleContext";
 import type { Operator, VehicleType, Amenity } from "@/types";
 import { formatVND } from "@/lib/format";
 import {
@@ -48,12 +49,12 @@ interface FilterPanelProps {
   readonly resultCount: number;
 }
 
-const AMENITY_FILTER_ITEMS: { value: Amenity; label: string; icon: typeof Wifi }[] = [
-  { value: "wifi", label: "WiFi miễn phí", icon: Wifi },
-  { value: "ac", label: "Điều hòa (A/C)", icon: Snowflake },
-  { value: "power", label: "Cổng sạc / Ổ điện", icon: Plug },
-  { value: "toilet", label: "Toilet trên xe", icon: Toilet },
-  { value: "snack", label: "Nước uống / Khăn", icon: Cookie },
+const AMENITY_FILTER_ITEMS: { value: Amenity; labelKey: "amenity.wifi" | "amenity.ac" | "amenity.power" | "amenity.toilet" | "amenity.snack"; icon: typeof Wifi }[] = [
+  { value: "wifi", labelKey: "amenity.wifi", icon: Wifi },
+  { value: "ac", labelKey: "amenity.ac", icon: Snowflake },
+  { value: "power", labelKey: "amenity.power", icon: Plug },
+  { value: "toilet", labelKey: "amenity.toilet", icon: Toilet },
+  { value: "snack", labelKey: "amenity.snack", icon: Cookie },
 ];
 
 const TIME_SLOT_ICONS: Record<TimeOfDay, typeof Sun> = {
@@ -69,6 +70,7 @@ export function FilterPanel({
   onFiltersChange,
   resultCount,
 }: FilterPanelProps) {
+  const { locale, t } = useLocale();
   const selectedOperators = useMemo(() => new Set(filters.operators), [filters.operators]);
   const selectedVehicleTypes = useMemo(() => new Set(filters.vehicleTypes ?? []), [filters.vehicleTypes]);
   const selectedAmenities = useMemo(() => new Set(filters.amenities ?? []), [filters.amenities]);
@@ -117,7 +119,7 @@ export function FilterPanel({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <SlidersHorizontal className="h-4 w-4 text-muted-foreground" />
-          <h3 className="text-base font-extrabold tracking-tight">Bộ lọc tìm kiếm</h3>
+          <h3 className="text-base font-extrabold tracking-tight">{t("results.filterTitle")}</h3>
         </div>
         {hasActiveFilters && (
           <Button
@@ -126,28 +128,35 @@ export function FilterPanel({
             onClick={() => onFiltersChange(EMPTY_FILTERS)}
             className="h-7 text-xs text-muted-foreground transition-transform duration-150 ease-out hover:text-foreground active:scale-[0.97]"
           >
-            Xóa bộ lọc
+            {t("results.resetFilters")}
           </Button>
         )}
       </div>
 
       <div className="mt-1 flex items-center justify-between">
         <p className="text-xs text-muted-foreground">
-          <strong className="font-bold text-foreground">{resultCount}</strong> chuyến xe phù hợp
+          <strong className="font-bold text-foreground">{resultCount}</strong> {t("results.coachesFound")}
         </p>
       </div>
 
       <Separator className="my-4" />
 
-      {/* 1. Loại xe (Vehicle Type) — Top criteria */}
+      {/* 1. Loại xe (Vehicle Type) */}
       <div className="space-y-2.5">
         <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-          Loại xe (Vehicle Type)
+          {t("results.vehicleType")}
         </Label>
         <div className="space-y-2">
           {VEHICLE_TYPE_OPTIONS.map((opt) => {
             const isSelected = selectedVehicleTypes.has(opt.value);
             const meta = VEHICLE_TYPE_META[opt.value];
+            const typeLabel =
+              opt.value === "limousine"
+                ? t("vehicle.limousine")
+                : opt.value === "sleeper"
+                ? t("vehicle.sleeper")
+                : t("vehicle.seat");
+
             return (
               <button
                 key={opt.value}
@@ -174,7 +183,7 @@ export function FilterPanel({
                     )}
                   </span>
                   <div>
-                    <span className="block font-bold text-foreground">{opt.labelVi}</span>
+                    <span className="block font-bold text-foreground">{typeLabel}</span>
                     <span className="text-[10px] text-muted-foreground">{opt.label}</span>
                   </div>
                 </div>
@@ -205,12 +214,14 @@ export function FilterPanel({
       {/* 2. Khung giờ xuất phát (Departure Time) */}
       <div className="space-y-2.5">
         <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-          Giờ xuất phát (Departure)
+          {t("results.departure")}
         </p>
         <div className="space-y-2">
           {TIME_SLOTS.map((slot) => {
             const active = filters.timeOfDay.includes(slot.value);
             const TimeIcon = TIME_SLOT_ICONS[slot.value];
+            const slotName = locale === "en" ? slot.label : slot.labelVi;
+
             return (
               <button
                 key={slot.value}
@@ -235,7 +246,7 @@ export function FilterPanel({
                     <TimeIcon className="h-3.5 w-3.5" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <span className="block font-bold leading-tight text-foreground">{slot.labelVi}</span>
+                    <span className="block font-bold leading-tight text-foreground">{slotName}</span>
                     <span className="text-[10px] text-muted-foreground">
                       {String(slot.from).padStart(2, "0")}:00 - {String(slot.to).padStart(2, "0")}:00
                     </span>
@@ -264,7 +275,7 @@ export function FilterPanel({
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <Label htmlFor="max-price" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            Giá vé tối đa
+            {t("results.priceRange")}
           </Label>
           <span className="text-xs font-extrabold text-primary">
             {formatVND(filters.maxPrice ?? MAX_PRICE)}
@@ -294,6 +305,13 @@ export function FilterPanel({
         <div className="flex flex-wrap gap-1.5 pt-1">
           {PRICE_PRESETS.map((preset) => {
             const isPresetActive = filters.maxPrice === preset.max;
+            const presetLabel =
+              locale === "en"
+                ? preset.max
+                  ? `Under ${formatVND(preset.max)}`
+                  : "All prices"
+                : preset.label;
+
             return (
               <button
                 key={preset.label}
@@ -306,7 +324,7 @@ export function FilterPanel({
                     : "border-border bg-background text-muted-foreground hover:bg-muted"
                 )}
               >
-                {preset.label}
+                {presetLabel}
               </button>
             );
           })}
@@ -318,7 +336,7 @@ export function FilterPanel({
       {/* 4. Nhà xe (Operators) */}
       <div className="space-y-2.5">
         <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-          Nhà xe (Operators)
+          {t("results.operators")}
         </Label>
         <div className="space-y-2">
           {operators.map((op) => (
@@ -352,7 +370,7 @@ export function FilterPanel({
       {/* 5. Tiện ích trên xe (Amenities) */}
       <div className="space-y-2.5">
         <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-          Tiện ích (Amenities)
+          {t("results.amenities")}
         </Label>
         <div className="space-y-2">
           {AMENITY_FILTER_ITEMS.map((item) => {
@@ -370,7 +388,7 @@ export function FilterPanel({
                   onCheckedChange={() => toggleAmenity(item.value)}
                 />
                 <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="text-foreground">{item.label}</span>
+                <span className="text-foreground">{t(item.labelKey)}</span>
               </Label>
             );
           })}
@@ -383,9 +401,9 @@ export function FilterPanel({
       <div className="flex items-center justify-between pt-1">
         <div className="space-y-0.5">
           <Label htmlFor="only-available" className="text-xs font-bold text-foreground cursor-pointer">
-            Chỉ hiện xe còn chỗ
+            {t("results.onlyAvailable")}
           </Label>
-          <p className="text-[10px] text-muted-foreground">Ẩn chuyến đã hết vé</p>
+          <p className="text-[10px] text-muted-foreground">{t("results.onlyAvailableDesc")}</p>
         </div>
         <Switch
           id="only-available"

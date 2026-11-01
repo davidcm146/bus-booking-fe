@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/contexts/ThemeContext";
+import { useLocale } from "@/contexts/LocaleContext";
 import { NAVIGATION } from "@/lib/constants";
 import { isOperatorUser } from "@/lib/auth/access";
 
@@ -39,7 +40,15 @@ export function Header() {
   const pathname = usePathname();
   const { user, logOut } = useAuth();
   const { theme, setTheme } = useTheme();
+  const { locale, setLocale, t } = useLocale();
   const isDark = theme === "dark";
+
+  const getNavLabel = (href: string, defaultLabel: string) => {
+    if (href === "/") return t("nav.routes");
+    if (href === "/bookings") return t("nav.bookings");
+    if (href === "/operator") return t("nav.operatorPortal");
+    return defaultLabel;
+  };
 
   const navLinks = NAVIGATION.filter((item) => item.audience === "public" || isOperatorUser(user)).map((item) => {
     const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
@@ -56,7 +65,7 @@ export function Header() {
         )}
         onClick={() => setOpen(false)}
       >
-        {item.label}
+        {getNavLabel(item.href, item.label)}
       </Link>
     );
   });
@@ -67,9 +76,28 @@ export function Header() {
       <Switch
         checked={isDark}
         onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
-        aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+        aria-label={isDark ? t("nav.lightMode") : t("nav.darkMode")}
       />
       <Moon className="size-4 text-muted-foreground" aria-hidden="true" />
+    </div>
+  );
+
+  const langSwitch = (
+    <div className="flex items-center rounded-full border border-border p-0.5 text-xs font-bold" role="group" aria-label="Language">
+      {(["vi", "en"] as const).map((l) => (
+        <button
+          key={l}
+          type="button"
+          onClick={() => setLocale(l)}
+          aria-pressed={locale === l}
+          className={cn(
+            "rounded-full px-2 py-1 uppercase transition-colors",
+            locale === l ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          {l}
+        </button>
+      ))}
     </div>
   );
 
@@ -91,7 +119,7 @@ export function Header() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <div className="flex items-center justify-between px-2 py-2">
-          <span className="text-sm font-medium">Theme</span>
+          <span className="text-sm font-medium">{t("nav.theme")}</span>
           {themeSwitch}
         </div>
         <DropdownMenuSeparator />
@@ -100,7 +128,7 @@ export function Header() {
           onClick={() => logOut()}
         >
           <LogOut className="h-4 w-4" />
-          Log out
+          {t("nav.signOut")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -109,7 +137,7 @@ export function Header() {
       <Button
         variant="ghost"
         size="icon"
-        aria-label={isDark ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"}
+        aria-label={isDark ? t("nav.lightMode") : t("nav.darkMode")}
         onClick={() => setTheme(isDark ? "light" : "dark")}
         className="text-muted-foreground hover:text-foreground transition-transform active:scale-[0.96]"
       >
@@ -120,7 +148,7 @@ export function Header() {
         size="sm"
         className="rounded-full px-4 text-xs font-bold transition-transform duration-150 ease-out active:scale-[0.97]"
       >
-        <Link href="/login">Đăng nhập</Link>
+        <Link href="/login">{t("nav.signIn")}</Link>
       </Button>
     </div>
   );
@@ -146,6 +174,7 @@ export function Header() {
         </div>
 
         <div className="flex items-center gap-2">
+          {langSwitch}
           <div className="hidden items-center md:flex">{authSection}</div>
 
           {/* Mobile menu */}
