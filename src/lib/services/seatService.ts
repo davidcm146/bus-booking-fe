@@ -2,7 +2,8 @@ import type { Trip, SeatLayout, VehicleType } from "@/types";
 import type { SeatData } from "@/types/booking";
 import { seatLayouts } from "@/lib/fixtures/seat-layouts";
 import { buses } from "@/lib/fixtures/buses";
-import { delay } from "@/lib/delay";
+import { beTripId } from "@/lib/api/bookingApi";
+import { fetchBeSeats } from "@/lib/api/tripApi";
 
 // Deterministic pseudo-random based on string seed
 function seededRandom(seed: string): () => number {
@@ -143,7 +144,19 @@ export async function getSeatAvailability(
   trip: Trip
 ): Promise<{ layout: SeatLayout; seats: SeatData[] }> {
   // Build the true vehicle geometry whenever vehicleType is known.
-  if (trip.vehicleType) return generateBackendSeats(trip);
+  if (trip.vehicleType) {
+    const generated = generateBackendSeats(trip);
+    const tripId = beTripId(trip.id);
+    if (tripId === null) return generated;
+    const live = new Map((await fetchBeSeats(tripId)).map((s) => [s.seatNo, s]));
+    return {
+      layout: generated.layout,
+      seats: generated.seats.map((seat) => {
+        const real = live.get(seat.label);
+        return { ...seat, price: real?.price, status: real?.status === "available" ? "available" : "occupied" };
+      }),
+    };
+  }
 
   const layout = getLayoutForTrip(trip);
   const seats = generateSeats(trip, layout);

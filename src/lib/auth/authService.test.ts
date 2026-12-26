@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { signUp, logIn, getSession, clearSession, updateMyLanguage, DEMO_OPERATOR_PHONE } from "@/lib/auth/authService";
+import { handleGoogleCallback, signUp, logIn, getSession, clearSession, updateMyLanguage, DEMO_OPERATOR_PHONE } from "@/lib/auth/authService";
 import { LOCALE_KEY } from "@/lib/api/client";
 
 const API_BASE = "http://localhost:8080";
@@ -240,5 +240,29 @@ describe("clearSession", () => {
 describe("DEMO_OPERATOR_PHONE", () => {
   it("exports the seeded operator phone", () => {
     expect(DEMO_OPERATOR_PHONE).toBe("+84900000010");
+  });
+});
+
+describe("handleGoogleCallback", () => {
+  const session = { success: true, data: { id: 9, fullName: "Alice", role: "passenger", token: "jwt-google" } };
+
+  it("refuses a callback this tab did not start", async () => {
+    sessionStorage.setItem("bus-booking:google-state", "expected");
+    const fetchMock = mockFetchResponse(session);
+
+    await expect(handleGoogleCallback("code", "other")).rejects.toThrow();
+    await expect(handleGoogleCallback("code", null)).rejects.toThrow();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(getSession()).toBeNull();
+  });
+
+  it("finishes the sign-in this tab started", async () => {
+    sessionStorage.setItem("bus-booking:google-state", "expected");
+    mockFetchResponse(session);
+
+    await handleGoogleCallback("code", "expected");
+
+    expect(getSession()?.token).toBe("jwt-google");
   });
 });

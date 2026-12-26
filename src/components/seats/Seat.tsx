@@ -47,7 +47,7 @@ export function Seat({
           : "standard";
 
   const isDisabled = seatState === "occupied" || seatState === "blocked";
-  const price = getSeatPrice(basePrice, isPremium);
+  const price = seat.price ?? getSeatPrice(basePrice, isPremium);
 
   // Distinct color palettes per vehicle type (limousine = amber, sleeper = violet, seat = emerald)
   const isLimousine = vehicleType === "limousine";

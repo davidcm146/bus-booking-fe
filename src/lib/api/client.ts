@@ -64,7 +64,7 @@ export async function apiPost<T>(path: string, body: unknown, token?: string): P
     },
     body: JSON.stringify(body),
   });
-  const json = await res.json();
+  const json = await res.json().catch(() => ({}));
   if (!res.ok || !json.success) {
     const err = new Error(json.error?.message ?? "Request failed");
     (err as Error & { status?: number }).status = res.status;

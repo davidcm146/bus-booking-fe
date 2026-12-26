@@ -165,3 +165,17 @@ export async function fetchBeTrip(id: number): Promise<Trip> {
   const data = await apiGet<BeTripResponse>(`/api/v1/trips/${id}`);
   return mapBeTrip(data);
 }
+
+export interface BeSeat {
+  seatNo: string;
+  floor: number | null;
+  row: number | null;
+  column: number | null;
+  type: string | null;
+  price: number;
+  status: "available" | "held" | "booked";
+}
+
+export async function fetchBeSeats(tripId: number): Promise<BeSeat[]> {
+  return apiGet<BeSeat[]>(`/api/v1/trips/${tripId}/seats`);
+}

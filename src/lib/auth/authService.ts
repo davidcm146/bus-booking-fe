@@ -82,11 +82,19 @@ export async function logIn(input: LogInInput): Promise<AuthSession> {
   return postAuth("/login", { phone: input.phone, password: input.password });
 }
 
+const GOOGLE_STATE_KEY = "bus-booking:google-state";
+
 export function loginWithGoogle() {
-  window.location.href = `${API_BASE}/api/v1/auth/google`;
+  const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  sessionStorage.setItem(GOOGLE_STATE_KEY, state);
+  window.location.href = `${API_BASE}/api/v1/auth/google?state=${state}`;
 }
 
-export async function handleGoogleCallback(code: string): Promise<AuthSession> {
+export async function handleGoogleCallback(code: string, state: string | null): Promise<AuthSession> {
+  // Only finish a sign-in that this tab started.
+  if (!state || state !== sessionStorage.getItem(GOOGLE_STATE_KEY)) {
+    throw new Error("Google sign-in could not be verified. Please try again.");
+  }
   const res = await fetch(
     `${API_BASE}/api/v1/auth/google/callback?code=${encodeURIComponent(code)}`,
     { headers: languageHeaders() },
@@ -99,6 +107,7 @@ export async function handleGoogleCallback(code: string): Promise<AuthSession> {
   const data = json.data;
   const user = mapUser(data);
   const session: AuthSession = { user, token: data.token };
+  sessionStorage.removeItem(GOOGLE_STATE_KEY);
   localStorage.setItem(SESSION_KEY, JSON.stringify(session));
   if (data.language === "vi" || data.language === "en") {
     setStoredLocale(data.language);

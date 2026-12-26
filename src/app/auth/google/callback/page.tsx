@@ -23,7 +23,7 @@ function GoogleCallbackHandler() {
     }
     async function handleCallback(authCode: string) {
       try {
-        await completeGoogleLogin(authCode);
+        await completeGoogleLogin(authCode, searchParams.get("state"));
         router.push("/");
       } catch (err) {
         router.replace(`/login?error=${encodeURIComponent(err instanceof Error ? err.message : "Google login failed")}`);

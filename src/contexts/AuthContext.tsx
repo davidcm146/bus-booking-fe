@@ -10,7 +10,7 @@ interface AuthContextValue {
   signUp: (input: SignUpInput) => Promise<void>;
   logIn: (input: LogInInput) => Promise<void>;
   loginWithGoogle: () => void;
-  completeGoogleLogin: (code: string) => Promise<void>;
+  completeGoogleLogin: (code: string, state: string | null) => Promise<void>;
   logOut: () => void;
 }
 
@@ -59,8 +59,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(session.user);
   }, []);
 
-  const completeGoogleLogin = useCallback(async (code: string) => {
-    const session = await handleGoogleCallback(code);
+  const completeGoogleLogin = useCallback(async (code: string, state: string | null) => {
+    const session = await handleGoogleCallback(code, state);
     setUser(session.user);
   }, []);
 

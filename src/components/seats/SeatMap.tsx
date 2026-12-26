@@ -9,6 +9,7 @@ import { SeatLegend } from "./SeatLegend";
 import { VehicleTypePill } from "@/components/common/VehicleTypePill";
 import { UnifiedTripSidebarCard, SelectionSummary } from "./SeatSidebar";
 import { getSeatAvailability } from "@/lib/services/seatService";
+import { releaseHold } from "@/lib/services/bookingService";
 import { getOperator } from "@/lib/services/searchService";
 import { useBooking } from "@/hooks/useBooking";
 import { useLocale } from "@/contexts/LocaleContext";
@@ -26,6 +27,7 @@ export function SeatMap({ trip }: SeatMapProps) {
   const [layout, setLayout] = useState<SeatLayout | null>(null);
   const [seats, setSeats] = useState<SeatData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const operator = getOperator(trip.operatorId);
 
   const { locale, t } = useLocale();
@@ -33,15 +35,25 @@ export function SeatMap({ trip }: SeatMapProps) {
   useEffect(() => {
     setTrip(trip);
     let mounted = true;
-    getSeatAvailability(trip).then((data) => {
-      if (mounted) {
-        setLayout(data.layout);
-        setSeats(data.seats);
-        setLoading(false);
-      }
-    });
+    // Back from checkout: free our own hold first, or our seats would show as taken.
+    releaseHold()
+      .then(() => getSeatAvailability(trip))
+      .then(
+        (data) => {
+          if (!mounted) return;
+          setLayout(data.layout);
+          setSeats(data.seats);
+          data.seats.filter((s) => s.status === "occupied").forEach((s) => removeSeat(s.label));
+          setLoading(false);
+        },
+        () => {
+          if (!mounted) return;
+          setFailed(true);
+          setLoading(false);
+        }
+      );
     return () => { mounted = false; };
-  }, [trip, setTrip]);
+  }, [trip, setTrip, removeSeat]);
 
   const maxReached = selectedSeats.length >= 5;
   const selectedLabels = new Set(selectedSeats.map((s) => s.label));
@@ -55,7 +67,7 @@ export function SeatMap({ trip }: SeatMapProps) {
         label: seat.label,
         row: seat.row,
         col: seat.col,
-        price: getSeatPrice(trip.price, seat.isPremium),
+        price: seat.price ?? getSeatPrice(trip.price, seat.isPremium),
         deck: seat.deck,
       };
       addSeat(selected);
@@ -74,6 +86,17 @@ export function SeatMap({ trip }: SeatMapProps) {
     return (
       <div className="flex h-96 items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (failed) {
+    return (
+      <div className="flex h-96 flex-col items-center justify-center gap-4">
+        <p className="text-lg font-semibold">
+          {locale === "en" ? "Could not load the seats" : "Không tải được sơ đồ ghế"}
+        </p>
+        <Button onClick={() => window.location.reload()}>{locale === "en" ? "Try again" : "Thử lại"}</Button>
       </div>
     );
   }

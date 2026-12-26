@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { fetchBeSeats } from "@/lib/api/tripApi";
 import { getSeatAvailability } from "@/lib/services/seatService";
 import { getTripsByRoute, trips } from "@/lib/fixtures/trips";
 import type { Trip, VehicleType } from "@/types";
@@ -22,6 +23,32 @@ function beTrip(overrides: Partial<Trip> & { vehicleType: VehicleType; totalSeat
     ...overrides,
   };
 }
+
+vi.mock("@/lib/api/tripApi", async (original) => ({
+  ...(await original<typeof import("@/lib/api/tripApi")>()),
+  fetchBeSeats: vi.fn(),
+}));
+
+beforeEach(() => {
+  vi.mocked(fetchBeSeats).mockResolvedValue([]);
+});
+
+describe("live seat status", () => {
+  it("uses the backend's status and price, and never offers an unknown seat", async () => {
+    const seat = { floor: 1, row: 1, column: 1, type: "seat" };
+    vi.mocked(fetchBeSeats).mockResolvedValue([
+      { ...seat, seatNo: "A1", price: 210000, status: "available" },
+      { ...seat, seatNo: "A2", price: 210000, status: "held" },
+      { ...seat, seatNo: "A3", price: 210000, status: "booked" },
+    ]);
+
+    const { seats } = await getSeatAvailability(beTrip({ vehicleType: "seat", totalSeats: 29 }));
+
+    const status = Object.fromEntries(seats.map((s) => [s.label, s.status]));
+    expect(status).toMatchObject({ A1: "available", A2: "occupied", A3: "occupied", A4: "occupied" });
+    expect(seats.find((s) => s.label === "A1")?.price).toBe(210000);
+  });
+});
 
 describe("backend seat geometry", () => {
   it("builds a 2-floor sleeper (40 seats, cols 1/3/5, A/B labels)", async () => {
@@ -47,8 +74,6 @@ describe("backend seat geometry", () => {
     // Positions are unique within a deck.
     const keys = new Set(lower.map((s) => `${s.row}:${s.col}`));
     expect(keys.size).toBe(20);
-    // No booking API yet: everything bookable.
-    expect(seats.every((s) => s.status === "available")).toBe(true);
   });
 
   it("builds a single-floor limousine (33 seats, 2 per row)", async () => {

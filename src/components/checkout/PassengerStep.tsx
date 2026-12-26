@@ -11,7 +11,10 @@ interface PassengerStepProps {
   readonly seats: readonly SelectedSeat[];
   readonly passengers: readonly Passenger[];
   readonly userEmail?: string;
+  readonly phone: string;
+  readonly submitting: boolean;
   readonly onPassengersChange: (passengers: Passenger[]) => void;
+  readonly onPhoneChange: (phone: string) => void;
   readonly onBack: () => void;
   readonly onContinue: () => void;
 }
@@ -20,7 +23,10 @@ export function PassengerStep({
   seats,
   passengers,
   userEmail,
+  phone,
+  submitting,
   onPassengersChange,
+  onPhoneChange,
   onBack,
   onContinue,
 }: PassengerStepProps) {
@@ -31,6 +37,8 @@ export function PassengerStep({
   }
 
   const allNamesFilled = passengers.every((p) => p.name.trim().length > 0);
+  // Same rule as the backend.
+  const phoneValid = /^\+?[0-9]{10,11}$/.test(phone);
 
   return (
     <div className="space-y-4">
@@ -67,6 +75,26 @@ export function PassengerStep({
             </CardContent>
           </Card>
         ))}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg font-extrabold tracking-tight">Contact</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <Label htmlFor="contact-phone">Phone number</Label>
+            <Input
+              id="contact-phone"
+              type="tel"
+              autoComplete="tel"
+              value={phone}
+              onChange={(e) => onPhoneChange(e.target.value.replace(/[^\d+]/g, ""))}
+              placeholder="0901234567"
+              required
+            />
+            {phone && !phoneValid && (
+              <p className="text-xs text-destructive">Enter 10 or 11 digits, with or without +</p>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       <div className="flex gap-3">
@@ -77,9 +105,9 @@ export function PassengerStep({
           onClick={onContinue}
           size="lg"
           className="flex-1"
-          disabled={!allNamesFilled}
+          disabled={!allNamesFilled || !phoneValid || submitting}
         >
-          Continue to payment
+          {submitting ? "Holding your seats..." : "Continue to payment"}
         </Button>
       </div>
     </div>
