@@ -17,7 +17,7 @@ export type BusType = "standard" | "premium" | "double-decker";
 // Raw backend vehicle type (only set on backend-sourced trips).
 export type VehicleType = "sleeper" | "limousine" | "seat";
 
-export type Amenity = "wifi" | "power" | "ac" | "toilet" | "usb" | "snack" | "legroom" | "entertainment";
+export type Amenity = "water" | "blanket" | "wifi" | "power" | "ac" | "toilet" | "usb" | "snack" | "legroom" | "entertainment";
 
 export interface SeatLayout {
   id: string;

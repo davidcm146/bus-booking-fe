@@ -1,44 +1,40 @@
-import type { Trip, TripSearchQuery, TripSearchResult, City, Operator } from "@/types";
+import type { Trip, TripSearchQuery, City, Operator } from "@/types";
 import { cities } from "@/lib/fixtures/cities";
 import { operators } from "@/lib/fixtures/operators";
 import { trips, getTripsByRoute } from "@/lib/fixtures/trips";
-import { delay } from "@/lib/delay";
-import { CITY_AREA_ID, fetchBeTrip, searchBeTrips } from "@/lib/api/tripApi";
+import { CITY_AREA_ID, fetchBeTrip, fetchTripFilters, searchBeTrips, searchTripPage } from "@/lib/api/tripApi";
 
 // Backend trips by FE id (populates on search; lets the seats page resolve without refetch).
 const beTripCache = new Map<string, Trip>();
 
-function toAreaId(slug: string): number | undefined {
-  return CITY_AREA_ID[slug];
-}
-
-async function searchLeg(originId: string, destinationId: string, departureDate: string): Promise<Trip[]> {
-  try {
-    const found = await searchBeTrips({
-      originAreaId: toAreaId(originId),
-      destinationAreaId: toAreaId(destinationId),
-      departureDate,
-    });
-    // Empty usually means stale BE seed data (seeds cover ~14 days); fall back to demo fixtures.
-    if (found.length > 0) {
-      for (const t of found) beTripCache.set(t.id, t);
-      return found;
+async function searchLeg(originId: string, destinationId: string, departureDate: string) {
+  const originAreaId = CITY_AREA_ID[originId];
+  const destinationAreaId = CITY_AREA_ID[destinationId];
+  if (originAreaId && destinationAreaId && originAreaId !== destinationAreaId) {
+    const route = { originAreaId, destinationAreaId, departureDate };
+    try {
+      const [result, facets] = await Promise.all([
+        searchTripPage(route),
+        fetchTripFilters(route).catch(() => null),
+      ]);
+      for (const trip of result.trips) beTripCache.set(trip.id, trip);
+      return { ...result, route, facets };
+    } catch (error) {
+      if (error instanceof Error && "status" in error) throw error;
     }
-  } catch {
-    // Backend unreachable — fall through to fixtures below.
   }
-  return getTripsByRoute(originId, destinationId, departureDate);
+  const trips = getTripsByRoute(originId, destinationId, departureDate);
+  return { trips, total: trips.length, page: 1, limit: trips.length, route: null, facets: null };
 }
 
-export async function searchTrips(query: TripSearchQuery): Promise<TripSearchResult> {
-  const outbound = await searchLeg(query.originId, query.destinationId, query.departureDate);
-
-  let returnTrips: Trip[] | undefined;
-  if (query.tripType === "round-trip" && query.returnDate) {
-    returnTrips = await searchLeg(query.destinationId, query.originId, query.returnDate);
-  }
-
-  return { outbound, return: returnTrips };
+export async function searchTrips(query: TripSearchQuery) {
+  const [outbound, inbound] = await Promise.all([
+    searchLeg(query.originId, query.destinationId, query.departureDate),
+    query.tripType === "round-trip" && query.returnDate
+      ? searchLeg(query.destinationId, query.originId, query.returnDate)
+      : undefined,
+  ]);
+  return { outbound: outbound.trips, return: inbound?.trips, legs: { outbound, return: inbound } };
 }
 
 export async function getCities(): Promise<City[]> {

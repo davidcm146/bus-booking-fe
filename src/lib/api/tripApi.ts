@@ -1,5 +1,6 @@
 import type { Amenity, BusType, Trip, VehicleType } from "@/types";
-import { apiGet, apiLocale } from "./client";
+import type { Filters, SortOption, TimeOfDay } from "@/lib/constants";
+import { apiGet, apiGetEnvelope, apiLocale } from "./client";
 
 // --- Backend shapes (internal/dto/response/trip_response.go) ---
 
@@ -82,6 +83,8 @@ function asVehicleType(t: string): VehicleType | undefined {
 }
 
 const AMENITY_MAP: Record<string, Amenity> = {
+  water: "water",
+  blanket: "blanket",
   wifi: "wifi",
   air_conditioner: "ac",
   toilet: "toilet",
@@ -147,14 +150,60 @@ export interface BeTripSearch {
   limit?: number;
 }
 
-export async function searchBeTrips(q: BeTripSearch): Promise<Trip[]> {
+type Option<T> = { value: T; count: number };
+
+export interface TripFacets {
+  price: { min: number; max: number } | null;
+  operators: { id: number; name: LocalizedText; count: number }[];
+  vehicleTypes: Option<VehicleType>[];
+  departureSlots: (Option<TimeOfDay> & { fromHour: number; toHour: number })[];
+  amenities: Option<Amenity>[];
+}
+
+export type TripRoute = Required<Omit<BeTripSearch, "limit">>;
+
+function routeParams(q: BeTripSearch) {
   const params = new URLSearchParams();
   if (q.originAreaId) params.set("originId", String(q.originAreaId));
   if (q.destinationAreaId) params.set("destinationId", String(q.destinationAreaId));
   if (q.departureDate) params.set("departureDate", q.departureDate);
-  params.set("limit", String(q.limit ?? 50));
-  const data = await apiGet<BeTripResponse[]>(`/api/v1/trips?${params.toString()}`);
-  return (Array.isArray(data) ? data : []).map(mapBeTrip);
+  return params;
+}
+
+export async function fetchTripFilters(route: TripRoute): Promise<TripFacets> {
+  const data = await apiGet<Omit<TripFacets, "amenities"> & { amenities: Option<string>[] }>(
+    `/api/v1/trips/filters?${routeParams(route)}`
+  );
+  return {
+    ...data,
+    amenities: data.amenities.flatMap(({ value, count }) =>
+      AMENITY_MAP[value] ? [{ value: AMENITY_MAP[value], count }] : []
+    ),
+  };
+}
+
+export async function searchTripPage(q: BeTripSearch, filters?: Filters, sort?: SortOption, page = 1) {
+  const params = routeParams(q);
+  const limit = q.limit ?? 50;
+  params.set("limit", String(limit));
+  params.set("page", String(page));
+  if (sort) params.set("sort", sort.replace("-", "_"));
+  if (filters) {
+    for (const id of filters.operators) params.append("operatorId", id);
+    for (const type of filters.vehicleTypes) params.append("vehicleType", type);
+    for (const slot of filters.timeOfDay) params.append("departureSlot", slot);
+    for (const [key, value] of Object.entries(AMENITY_MAP)) {
+      if (filters.amenities.includes(value)) params.append("amenity", key);
+    }
+    if (filters.maxPrice !== null) params.set("maxPrice", String(filters.maxPrice));
+    if (filters.onlyAvailable) params.set("passengers", "1");
+  }
+  const { data, meta } = await apiGetEnvelope<BeTripResponse[]>(`/api/v1/trips?${params}`);
+  return { trips: data.map(mapBeTrip), ...(meta ?? { total: data.length, page, limit }) };
+}
+
+export async function searchBeTrips(q: BeTripSearch): Promise<Trip[]> {
+  return (await searchTripPage(q)).trips;
 }
 
 export async function fetchHotTrips(limit = 3): Promise<Trip[]> {

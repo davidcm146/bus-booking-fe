@@ -7,11 +7,6 @@ import {
   BedSingle,
   Armchair,
   Check,
-  Wifi,
-  Snowflake,
-  Plug,
-  Toilet,
-  Cookie,
   Sunrise,
   Sun,
   Sunset,
@@ -25,11 +20,13 @@ import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { useLocale } from "@/contexts/LocaleContext";
+import type { TripFacets } from "@/lib/api/tripApi";
 import type { Operator, VehicleType, Amenity } from "@/types";
 import { formatVND } from "@/lib/format";
 import {
   type TimeOfDay,
   type Filters,
+  AMENITY_CONFIG,
   TIME_SLOTS,
   VEHICLE_TYPE_OPTIONS,
   VEHICLE_TYPE_META,
@@ -43,29 +40,26 @@ import {
 export type { TimeOfDay, Filters } from "@/lib/constants";
 
 interface FilterPanelProps {
+  readonly facets?: TripFacets | null;
   readonly operators: readonly Operator[];
   readonly filters: Filters;
   readonly onFiltersChange: (filters: Filters) => void;
   readonly resultCount: number;
 }
 
-const AMENITY_FILTER_ITEMS: { value: Amenity; labelKey: "amenity.wifi" | "amenity.ac" | "amenity.power" | "amenity.toilet" | "amenity.snack"; icon: typeof Wifi }[] = [
-  { value: "wifi", labelKey: "amenity.wifi", icon: Wifi },
-  { value: "ac", labelKey: "amenity.ac", icon: Snowflake },
-  { value: "power", labelKey: "amenity.power", icon: Plug },
-  { value: "toilet", labelKey: "amenity.toilet", icon: Toilet },
-  { value: "snack", labelKey: "amenity.snack", icon: Cookie },
-];
+const AMENITIES = ["wifi", "ac", "power", "toilet", "snack", "usb", "water", "blanket", "entertainment"] as const;
 
 const TIME_SLOT_ICONS: Record<TimeOfDay, typeof Sun> = {
-  "early-morning": Sunrise,
-  morning: Sun,
+  night: Moon,
+  morning: Sunrise,
+  midday: Sun,
   afternoon: Sunset,
   evening: Moon,
 };
 
 export function FilterPanel({
   operators,
+  facets,
   filters,
   onFiltersChange,
   resultCount,
@@ -74,6 +68,9 @@ export function FilterPanel({
   const selectedOperators = useMemo(() => new Set(filters.operators), [filters.operators]);
   const selectedVehicleTypes = useMemo(() => new Set(filters.vehicleTypes ?? []), [filters.vehicleTypes]);
   const selectedAmenities = useMemo(() => new Set(filters.amenities ?? []), [filters.amenities]);
+
+  const minPrice = facets?.price?.min ?? MIN_PRICE;
+  const maxPrice = facets?.price?.max ?? MAX_PRICE;
 
   const hasActiveFilters =
     filters.timeOfDay.length > 0 ||
@@ -148,6 +145,8 @@ export function FilterPanel({
         </Label>
         <div className="space-y-2">
           {VEHICLE_TYPE_OPTIONS.map((opt) => {
+            const option = facets?.vehicleTypes.find((v) => v.value === opt.value);
+            if (facets && !option) return null;
             const isSelected = selectedVehicleTypes.has(opt.value);
             const meta = VEHICLE_TYPE_META[opt.value];
             const typeLabel =
@@ -183,7 +182,7 @@ export function FilterPanel({
                     )}
                   </span>
                   <div>
-                    <span className="block font-bold text-foreground">{typeLabel}</span>
+                    <span className="block font-bold text-foreground">{typeLabel}{option && ` (${option.count})`}</span>
                     <span className="text-[10px] text-muted-foreground">{opt.label}</span>
                   </div>
                 </div>
@@ -218,6 +217,8 @@ export function FilterPanel({
         </p>
         <div className="space-y-2">
           {TIME_SLOTS.map((slot) => {
+            const option = facets?.departureSlots.find((v) => v.value === slot.value);
+            if (facets && !option) return null;
             const active = filters.timeOfDay.includes(slot.value);
             const TimeIcon = TIME_SLOT_ICONS[slot.value];
             const slotName = locale === "en" ? slot.label : slot.labelVi;
@@ -246,9 +247,9 @@ export function FilterPanel({
                     <TimeIcon className="h-3.5 w-3.5" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <span className="block font-bold leading-tight text-foreground">{slotName}</span>
+                    <span className="block font-bold leading-tight text-foreground">{slotName}{option && ` (${option.count})`}</span>
                     <span className="text-[10px] text-muted-foreground">
-                      {String(slot.from).padStart(2, "0")}:00 - {String(slot.to).padStart(2, "0")}:00
+                      {String(option?.fromHour ?? slot.from).padStart(2, "0")}:00 - {String(option?.toHour ?? slot.to).padStart(2, "0")}:00
                     </span>
                   </div>
                 </div>
@@ -278,32 +279,32 @@ export function FilterPanel({
             {t("results.priceRange")}
           </Label>
           <span className="text-xs font-extrabold text-primary">
-            {formatVND(filters.maxPrice ?? MAX_PRICE)}
+            {formatVND(filters.maxPrice ?? maxPrice)}
           </span>
         </div>
 
-        <Slider
+        {maxPrice > minPrice && <Slider
           id="max-price"
-          min={MIN_PRICE}
-          max={MAX_PRICE}
-          step={PRICE_STEP}
-          value={[filters.maxPrice ?? MAX_PRICE]}
+          min={minPrice}
+          max={maxPrice}
+          step={facets ? 1 : PRICE_STEP}
+          value={[filters.maxPrice ?? maxPrice]}
           onValueChange={([val]) =>
             onFiltersChange({
               ...filters,
-              maxPrice: val >= MAX_PRICE ? null : val,
+              maxPrice: val >= maxPrice ? null : val,
             })
           }
-        />
+        />}
 
         <div className="flex items-center justify-between text-[10px] font-semibold text-muted-foreground">
-          <span>{formatVND(MIN_PRICE)}</span>
-          <span>{formatVND(MAX_PRICE)}</span>
+          <span>{formatVND(minPrice)}</span>
+          <span>{formatVND(maxPrice)}</span>
         </div>
 
         {/* Quick price presets */}
         <div className="flex flex-wrap gap-1.5 pt-1">
-          {PRICE_PRESETS.map((preset) => {
+          {PRICE_PRESETS.filter(({ max }) => max === null || (max >= minPrice && max < maxPrice)).map((preset) => {
             const isPresetActive = filters.maxPrice === preset.max;
             const presetLabel =
               locale === "en"
@@ -348,6 +349,7 @@ export function FilterPanel({
               <div className="flex items-center gap-2">
                 <Checkbox
                   id={`operator-${op.id}`}
+                  disabled={filters.operators.length >= 20 && !selectedOperators.has(op.id)}
                   checked={selectedOperators.has(op.id)}
                   onCheckedChange={() => toggleOperator(op.id)}
                 />
@@ -355,7 +357,7 @@ export function FilterPanel({
                   className="h-2.5 w-2.5 rounded-full shadow-2xs"
                   style={{ backgroundColor: op.logoColor }}
                 />
-                <span className="font-semibold text-foreground">{op.name}</span>
+                <span className="font-semibold text-foreground">{op.name}{facets && ` (${facets.operators.find((v) => String(v.id) === op.id)?.count})`}</span>
               </div>
               {op.rating > 0 && (
                 <span className="text-[10px] font-bold text-amber-500">★ {op.rating.toFixed(1)}</span>
@@ -373,22 +375,24 @@ export function FilterPanel({
           {t("results.amenities")}
         </Label>
         <div className="space-y-2">
-          {AMENITY_FILTER_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const checked = selectedAmenities.has(item.value);
+          {AMENITIES.map((value) => {
+            const option = facets?.amenities.find((v) => v.value === value);
+            if (facets ? !option : ["usb", "water", "blanket", "entertainment"].includes(value)) return null;
+            const Icon = AMENITY_CONFIG[value].icon;
+            const checked = selectedAmenities.has(value);
             return (
               <Label
-                key={item.value}
-                htmlFor={`amenity-${item.value}`}
+                key={value}
+                htmlFor={`amenity-${value}`}
                 className="flex min-h-8 cursor-pointer items-center gap-2.5 rounded-lg px-1 py-0.5 text-xs font-normal transition-transform duration-150 ease-out active:scale-[0.98] hover:bg-muted/50"
               >
                 <Checkbox
-                  id={`amenity-${item.value}`}
+                  id={`amenity-${value}`}
                   checked={checked}
-                  onCheckedChange={() => toggleAmenity(item.value)}
+                  onCheckedChange={() => toggleAmenity(value)}
                 />
                 <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="text-foreground">{t(item.labelKey)}</span>
+                <span className="text-foreground">{t(`amenity.${value}`)}{option && ` (${option.count})`}</span>
               </Label>
             );
           })}

@@ -36,12 +36,13 @@ export default async function ResultsPage({
   };
 
   const [initialTrips, initialOperators] = await Promise.all([
-    searchTrips(query),
+    searchTrips(query).catch(() => null),
     getOperators(),
   ]);
 
   return (
     <ResultsPageShell
+      key={JSON.stringify(query)}
       query={query}
       initialTrips={initialTrips}
       initialOperators={initialOperators}

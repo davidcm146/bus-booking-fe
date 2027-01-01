@@ -21,7 +21,7 @@ describe("searchTrips backend fallback", () => {
     expect(result.outbound[0].originId).toBe("ha-noi");
   });
 
-  it("returns fixture trips when the backend returns empty (stale seeds)", async () => {
+  it("keeps successful empty results instead of showing fixture trips", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
       status: 200,
@@ -35,7 +35,25 @@ describe("searchTrips backend fallback", () => {
       tripType: "one-way",
     });
 
-    expect(result.outbound.length).toBeGreaterThan(0);
+    expect(result.outbound).toEqual([]);
+  });
+
+  it("loads independent route and date filters for each direction", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      const data = url.pathname.endsWith("/filters")
+        ? { price: null, operators: [], vehicleTypes: [], departureSlots: [], amenities: [] }
+        : [];
+      return Response.json({ success: true, data });
+    });
+    const result = await searchTrips({
+      originId: "ha-noi", destinationId: "hai-phong", departureDate: "2026-10-12",
+      tripType: "round-trip", returnDate: "2026-10-14",
+    });
+    const urls = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(urls).toContainEqual(expect.stringContaining("/trips/filters?originId=1&destinationId=13&departureDate=2026-10-12"));
+    expect(urls).toContainEqual(expect.stringContaining("/trips/filters?originId=13&destinationId=1&departureDate=2026-10-14"));
+    expect(result.legs.return?.facets?.price).toBeNull();
   });
 
   it("resolves cached backend trips via getTripById/getTripDetail", async () => {

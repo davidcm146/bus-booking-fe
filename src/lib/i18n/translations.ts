@@ -109,6 +109,10 @@ export const translations = {
     "vehicle.seat": "Ghế ngồi",
 
     // Amenities
+    "amenity.water": "Nước uống",
+    "amenity.blanket": "Chăn đắp",
+    "amenity.usb": "Cổng sạc USB",
+    "amenity.entertainment": "TV",
     "amenity.wifi": "WiFi miễn phí",
     "amenity.ac": "Điều hòa (A/C)",
     "amenity.power": "Cổng sạc / Ổ điện",
@@ -266,6 +270,10 @@ export const translations = {
     "vehicle.seat": "Standard Seat",
 
     // Amenities
+    "amenity.water": "Drinking water",
+    "amenity.blanket": "Blanket",
+    "amenity.usb": "USB charging",
+    "amenity.entertainment": "TV",
     "amenity.wifi": "Free WiFi",
     "amenity.ac": "Air conditioning (A/C)",
     "amenity.power": "Power outlets / USB",

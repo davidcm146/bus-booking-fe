@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { mapBeTrip, searchBeTrips, pickText, type BeTripResponse } from "@/lib/api/tripApi";
+import { fetchTripFilters, searchTripPage, mapBeTrip, searchBeTrips, pickText, type BeTripResponse } from "@/lib/api/tripApi";
 import { LOCALE_KEY } from "@/lib/api/client";
 import { getCityName } from "@/lib/format";
 
@@ -95,6 +95,30 @@ describe("mapBeTrip", () => {
 });
 
 describe("searchBeTrips", () => {
+  it("round-trips backend facets and respects page metadata", async () => {
+    const route = { originAreaId: 28, destinationAreaId: 26, departureDate: "2026-10-12" };
+    const meta = { page: 2, limit: 50, total: 51 };
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ success: true, data: {
+        amenities: ["usb_charger", "air_conditioner", "tv", "water", "blanket"].map(value => ({ value, count: 2 })),
+      } }))
+      .mockResolvedValueOnce(Response.json({ success: true, data: [BE_TRIP], meta }));
+    const facets = await fetchTripFilters(route);
+    const amenities = facets.amenities.map(({ value }) => value);
+    expect(amenities).toEqual(["usb", "ac", "entertainment", "water", "blanket"]);
+    const result = await searchTripPage(route, {
+      operators: ["3", "8"], timeOfDay: ["night", "midday"], vehicleTypes: ["seat", "sleeper"],
+      amenities, busTypes: [], maxPrice: 300000, onlyAvailable: true,
+    }, "price-desc", 2);
+    const params = new URL(String(fetchMock.mock.calls[1][0])).searchParams;
+    expect(params.getAll("operatorId")).toEqual(["3", "8"]);
+    expect(params.getAll("departureSlot")).toEqual(["night", "midday"]);
+    expect(params.getAll("vehicleType")).toEqual(["seat", "sleeper"]);
+    expect(params.getAll("amenity").sort()).toEqual(["air_conditioner", "blanket", "tv", "usb_charger", "water"]);
+    expect(Object.fromEntries(params)).toMatchObject({ page: "2", passengers: "1", maxPrice: "300000", sort: "price_desc" });
+    expect(result).toMatchObject({ ...meta, trips: [{ id: "be-42" }] });
+  });
+
   it("queries /api/v1/trips with area ids and maps results", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,

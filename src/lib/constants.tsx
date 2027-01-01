@@ -1,4 +1,6 @@
 import {
+  GlassWater,
+  BedSingle,
   Wifi,
   Plug,
   Snowflake,
@@ -38,6 +40,8 @@ export const BENEFITS = [
 // ─── Amenities ───────────────────────────────────────────────────────────
 
 export const AMENITY_CONFIG: Record<Amenity, { icon: typeof Wifi; short: string; long: string }> = {
+  water: { icon: GlassWater, short: "Water", long: "Drinking water" },
+  blanket: { icon: BedSingle, short: "Blanket", long: "Blanket" },
   wifi: { icon: Wifi, short: "WiFi", long: "Free WiFi" },
   power: { icon: Plug, short: "Power", long: "Power outlets" },
   ac: { icon: Snowflake, short: "A/C", long: "Air conditioning" },
@@ -50,7 +54,7 @@ export const AMENITY_CONFIG: Record<Amenity, { icon: typeof Wifi; short: string;
 
 // ─── Filters ─────────────────────────────────────────────────────────────
 
-export type TimeOfDay = "early-morning" | "morning" | "afternoon" | "evening";
+export type TimeOfDay = "night" | "midday" | "morning" | "afternoon" | "evening";
 
 export interface Filters {
   timeOfDay: TimeOfDay[];
@@ -63,10 +67,11 @@ export interface Filters {
 }
 
 export const TIME_SLOTS: { value: TimeOfDay; label: string; labelVi: string; from: number; to: number }[] = [
-  { value: "early-morning", label: "Early morning", labelVi: "Sáng sớm", from: 0, to: 6 },
-  { value: "morning", label: "Morning", labelVi: "Buổi sáng", from: 6, to: 12 },
-  { value: "afternoon", label: "Afternoon", labelVi: "Buổi chiều", from: 12, to: 18 },
-  { value: "evening", label: "Evening", labelVi: "Buổi tối", from: 18, to: 24 },
+  { value: "morning", label: "Morning", labelVi: "Buổi sáng", from: 6, to: 11 },
+  { value: "midday", label: "Midday", labelVi: "Buổi trưa", from: 11, to: 14 },
+  { value: "afternoon", label: "Afternoon", labelVi: "Buổi chiều", from: 14, to: 18 },
+  { value: "evening", label: "Evening", labelVi: "Buổi tối", from: 18, to: 23 },
+  { value: "night", label: "Night", labelVi: "Ban đêm", from: 23, to: 6 },
 ];
 
 export const TIME_SLOT_HOURS: Record<TimeOfDay, readonly [number, number]> = Object.fromEntries(

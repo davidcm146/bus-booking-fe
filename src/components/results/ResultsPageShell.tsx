@@ -22,21 +22,21 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useCities } from "@/hooks/useCities";
-import { getOperators, searchTrips } from "@/lib/services/searchService";
+import { searchTrips } from "@/lib/services/searchService";
 import { operators as defaultOperators } from "@/lib/fixtures/operators";
-import { getTripsByRoute } from "@/lib/fixtures/trips";
+import { searchTripPage } from "@/lib/api/tripApi";
 import { VehicleTypePill } from "@/components/common/VehicleTypePill";
 import { ResultsList } from "./ResultsList";
 import { FilterPanel, type Filters } from "./FilterPanel";
 import { PriceCalendar } from "./PriceCalendar";
-import type { TripSearchQuery, TripSearchResult, Trip, Operator, VehicleType } from "@/types";
+import type { TripSearchQuery, Trip, Operator, VehicleType } from "@/types";
 import { formatVND, getCityName, formatDuration } from "@/lib/format";
 import { type SortOption, SORT_LABELS, EMPTY_FILTERS, TIME_SLOTS, TIME_SLOT_HOURS } from "@/lib/constants";
 import { useLocale } from "@/contexts/LocaleContext";
 
 interface ResultsPageShellProps {
   readonly query: TripSearchQuery;
-  readonly initialTrips?: TripSearchResult;
+  readonly initialTrips?: Awaited<ReturnType<typeof searchTrips>> | null;
   readonly initialOperators?: Operator[];
 }
 
@@ -46,61 +46,68 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
   const router = useRouter();
   const { locale, t } = useLocale();
   const isRoundTrip = query.tripType === "round-trip";
-  const [outbound, setOutbound] = useState<Trip[]>(
-    () => initialTrips?.outbound ?? getTripsByRoute(query.originId, query.destinationId, query.departureDate)
-  );
-  const [returnTrips, setReturnTrips] = useState<Trip[] | undefined>(
-    () => initialTrips?.return ?? (query.tripType === "round-trip" && query.returnDate
-      ? getTripsByRoute(query.destinationId, query.originId, query.returnDate)
-      : undefined)
-  );
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [results, setResults] = useState(initialTrips);
+  const [error, setError] = useState(initialTrips === null);
+  const [page, setPage] = useState(1);
+  const [response, setResponse] = useState<{
+    request: typeof request;
+    result?: Awaited<ReturnType<typeof searchTripPage>>;
+  }>();
   const { cities } = useCities();
-  const [operators, setOperators] = useState<Operator[]>(() => initialOperators ?? defaultOperators);
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+  const operators = initialOperators ?? defaultOperators;
+  const [filters, updateFilters] = useState<Filters>(EMPTY_FILTERS);
   const [sort, setSort] = useState<SortOption>("departure-asc");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   // Round-trip selection state
   const [selectedOutbound, setSelectedOutbound] = useState<Trip | null>(null);
   const [selectedReturn, setSelectedReturn] = useState<Trip | null>(null);
-  const [phase, setPhase] = useState<TripPhase>("outbound");
+  const [phase, updatePhase] = useState<TripPhase>("outbound");
 
   useEffect(() => {
-    if (initialOperators) {
-      setOperators(initialOperators);
-    } else {
-      getOperators().then(setOperators);
-    }
-  }, [initialOperators]);
-
-  useEffect(() => {
-    if (initialTrips) {
-      setOutbound(initialTrips.outbound);
-      setReturnTrips(initialTrips.return);
-      setError(null);
-      setLoading(false);
-      return;
-    }
+    if (initialTrips !== undefined) return;
     let mounted = true;
     searchTrips(query)
-      .then((result) => {
-        if (mounted) {
-          setOutbound(result.outbound);
-          setReturnTrips(result.return);
-          setError(null);
-          setLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (mounted) {
-          setError(err instanceof Error ? err.message : "Failed to search trips");
-          setLoading(false);
-        }
-      });
+      .then((data) => { if (mounted) setResults(data); })
+      .catch(() => { if (mounted) setError(true); });
     return () => { mounted = false; };
   }, [query, initialTrips]);
+
+  function setFilters(next: Filters) {
+    setPage(1);
+    updateFilters(next);
+  }
+
+  function setPhase(next: TripPhase) {
+    setFilters(EMPTY_FILTERS);
+    setSelectedReturn(null);
+    if (sort === "duration-asc" || sort === "rating-desc") setSort("departure-asc");
+    updatePhase(next);
+  }
+
+  const leg = results?.legs[phase];
+  const facets = leg?.facets;
+  const request = useMemo(() => {
+    if (!leg?.route || (filters === EMPTY_FILTERS && sort === "departure-asc" && page === 1)) return null;
+    return { route: leg.route, filters, sort, page };
+  }, [leg, filters, sort, page]);
+
+  useEffect(() => {
+    if (!request) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      searchTripPage(request.route, request.filters, request.sort, request.page)
+        .then((result) => { if (active) setResponse({ request, result }); })
+        .catch(() => { if (active) setResponse({ request }); });
+    }, 200);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [request]);
+
+  const loading = !results || (request && response?.request !== request);
+  const current = request ? (response?.request === request ? response.result : undefined) : leg;
 
   function handleDateChange(date: string) {
     if (date === query.departureDate || phase !== "outbound") return;
@@ -117,21 +124,18 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
   const originCity = cities.find((c) => c.id === query.originId);
   const destinationCity = cities.find((c) => c.id === query.destinationId);
 
-  // Backend operators outside the fixture list appear as gray entries,
-  // so their trips stay filterable instead of vanishing under the filter.
-  const displayOperators = useMemo(() => {
-    const known = new Set(operators.map((o) => o.id));
-    const extra: Operator[] = [];
-    for (const t of [...outbound, ...(returnTrips ?? [])]) {
-      if (!t.operatorName || known.has(t.operatorId)) continue;
-      known.add(t.operatorId);
-      extra.push({ id: t.operatorId, name: t.operatorName, logoColor: "#64748b", rating: 0, totalReviews: 0 });
-    }
-    return [...operators, ...extra];
-  }, [operators, outbound, returnTrips]);
+  const filterOperators = facets?.operators.map(({ id, name }) => ({
+    id: String(id), name: name[locale] ?? name.vi ?? name.en ?? String(id),
+    logoColor: "#64748b", rating: 0, totalReviews: 0,
+  })) ?? operators;
 
   const filteredTrips = useMemo(() => {
-    const activeTrips = phase === "outbound" ? outbound : (returnTrips ?? []);
+    if (leg?.route) {
+      const originId = phase === "outbound" ? query.originId : query.destinationId;
+      const destinationId = phase === "outbound" ? query.destinationId : query.originId;
+      return current?.trips.map((trip) => ({ ...trip, originId, destinationId })) ?? [];
+    }
+    const activeTrips = leg?.trips ?? [];
     const selectedOperators = new Set(filters.operators);
     const selectedBusTypes = new Set(filters.busTypes);
     const selectedVehicleTypes = new Set(filters.vehicleTypes ?? []);
@@ -156,7 +160,7 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
           const hours = TIME_SLOT_HOURS[slot];
           if (!hours) return false;
           const [start, end] = hours;
-          return hour >= start && hour < end;
+          return start < end ? hour >= start && hour < end : hour >= start || hour < end;
         });
       });
     }
@@ -207,21 +211,27 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
         result.sort((a, b) => a.durationMinutes - b.durationMinutes);
         break;
       case "rating-desc": {
-        const opRatingMap = new Map(displayOperators.map((o) => [o.id, o.rating]));
+        const opRatingMap = new Map(operators.map((o) => [o.id, o.rating]));
         result.sort((a, b) => (opRatingMap.get(b.operatorId) ?? 0) - (opRatingMap.get(a.operatorId) ?? 0));
         break;
       }
     }
 
     return result;
-  }, [filters, outbound, phase, returnTrips, sort, displayOperators]);
+  }, [filters, leg, current, sort, operators, phase, query]);
 
-  const filterPanel = (
+  const total = leg?.route ? current?.total ?? 0 : filteredTrips.length;
+  const pageCount = current?.limit ? Math.ceil(total / current.limit) : 0;
+
+  const filterPanel = !leg || (facets && !facets.price) ? null : leg.route && !facets ? (
+    <p role="alert">{locale === "vi" ? "Không tải được bộ lọc." : "Could not load filters."}</p>
+  ) : (
     <FilterPanel
-      operators={displayOperators}
+      facets={facets}
+      operators={filterOperators}
       filters={filters}
       onFiltersChange={setFilters}
-      resultCount={filteredTrips.length}
+      resultCount={total}
     />
   );
 
@@ -283,7 +293,7 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
               )}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              {isRoundTrip ? t("results.roundTrip") : t("results.oneWay")} · {filteredTrips.length} {t("results.coachesFound")}
+              {isRoundTrip ? t("results.roundTrip") : t("results.oneWay")} · {total} {t("results.coachesFound")}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -301,13 +311,13 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
                 <div className="mt-4">{filterPanel}</div>
               </SheetContent>
             </Sheet>
-            <Select value={sort} onValueChange={(val) => setSort(val as SortOption)}>
+            <Select value={sort} onValueChange={(val) => { setPage(1); setSort(val as SortOption); }}>
               <SelectTrigger variant="outline" size="lg" className="h-9 w-fit gap-1.5 rounded-xl px-3 text-[0.8125rem] font-medium">
                 <span className="text-muted-foreground mr-1">{t("results.sortBy")}</span>
                 <SelectValue placeholder={SORT_LABELS[sort]}>{SORT_LABELS[sort]}</SelectValue>
               </SelectTrigger>
               <SelectContent align="end">
-                {(Object.keys(SORT_LABELS) as SortOption[]).map((option) => (
+                {(Object.keys(SORT_LABELS) as SortOption[]).filter((option) => !leg?.route || (option !== "duration-asc" && option !== "rating-desc")).map((option) => (
                   <SelectItem key={option} value={option}>
                     {SORT_LABELS[option]}
                   </SelectItem>
@@ -381,7 +391,7 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
 
             {/* Operator chips */}
             {filters.operators.map((opId) => {
-              const op = displayOperators.find((o) => o.id === opId);
+              const op = filterOperators.find((o) => o.id === opId);
               return (
                 <button
                   key={opId}
@@ -553,7 +563,16 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
             <div className="sticky top-24">{filterPanel}</div>
           </aside>
           <div>
-            {isRoundTrip ? (
+            {loading ? (
+              <p role="status">{locale === "vi" ? "Đang tải…" : "Loading…"}</p>
+            ) : request && !current ? (
+              <div role="alert">
+                <p>{locale === "vi" ? "Không tải được chuyến xe." : "Could not load trips."}</p>
+                <Button onClick={() => updateFilters({ ...filters })}>
+                  {locale === "vi" ? "Thử lại" : "Retry"}
+                </Button>
+              </div>
+            ) : isRoundTrip ? (
               <div key={phase} className="space-y-3">
                 {filteredTrips.length === 0 ? (
                   <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border p-16 text-center">
@@ -580,7 +599,7 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
                       <SelectableTripCard
                         key={trip.id}
                         trip={trip}
-                        operator={displayOperators.find((op) => op.id === trip.operatorId)}
+                        operator={operators.find((op) => op.id === trip.operatorId)}
                         selected={isSelected}
                         onSelect={() => handleTripSelect(trip)}
                       />
@@ -589,7 +608,18 @@ export function ResultsPageShell({ query, initialTrips, initialOperators }: Resu
                 )}
               </div>
             ) : (
-              <ResultsList trips={filteredTrips} operators={displayOperators} />
+              <ResultsList trips={filteredTrips} operators={operators} />
+            )}
+            {!loading && pageCount > 1 && (
+              <nav className="mt-4 flex items-center justify-center gap-4">
+                <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                  {locale === "vi" ? "Trang trước" : "Previous"}
+                </Button>
+                {page} / {pageCount}
+                <Button disabled={page >= pageCount} onClick={() => setPage(page + 1)}>
+                  {locale === "vi" ? "Trang sau" : "Next"}
+                </Button>
+              </nav>
             )}
           </div>
         </div>

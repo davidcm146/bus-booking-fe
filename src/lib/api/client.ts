@@ -38,6 +38,13 @@ export function languageHeaders(): Record<string, string> {
 
 // GET a backend envelope ({success, data, error}) and unwrap data or throw.
 export async function apiGet<T>(path: string, token?: string): Promise<T> {
+  return (await apiGetEnvelope<T>(path, token)).data;
+}
+
+export async function apiGetEnvelope<T>(path: string, token?: string): Promise<{
+  data: T;
+  meta?: { total: number; page: number; limit: number };
+}> {
   const res = await fetch(`${API_BASE}${path}`, {
     headers: {
       ...languageHeaders(),
@@ -50,7 +57,7 @@ export async function apiGet<T>(path: string, token?: string): Promise<T> {
     (err as Error & { status?: number }).status = res.status;
     throw err;
   }
-  return json.data as T;
+  return json;
 }
 
 // POST a backend envelope ({success, data, error}) with JSON body and unwrap data or throw.
