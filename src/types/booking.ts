@@ -12,6 +12,15 @@ export interface SeatData extends SeatPosition {
   status: SeatStatus;
   deck?: "lower" | "upper";
   isPremium?: boolean;
+  /** Price set by the backend; demo seats derive it from the trip. */
+  price?: number;
+}
+
+export interface SeatHold {
+  bookingId: number;
+  total: number;
+  /** Epoch milliseconds when the hold ends. */
+  deadline: number;
 }
 
 export interface SelectedSeat {

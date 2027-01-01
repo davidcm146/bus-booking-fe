@@ -4,6 +4,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { AppProviders } from "@/components/common/AppProviders";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { LocaleProvider } from "@/contexts/LocaleContext";
 import { BookingProvider } from "@/contexts/BookingContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import "./globals.css";
@@ -79,7 +80,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${MANROPE.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="vi" data-scroll-behavior="smooth" className={`${MANROPE.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -93,13 +94,15 @@ export default function RootLayout({
         </a>
         <ThemeProvider>
           <AppProviders>
-            <AuthProvider>
+            <LocaleProvider>
+              <AuthProvider>
               <BookingProvider>
                 <Header />
                 <main id="main-content" className="flex-1">{children}</main>
                 <Footer />
               </BookingProvider>
-            </AuthProvider>
+              </AuthProvider>
+            </LocaleProvider>
           </AppProviders>
         </ThemeProvider>
       </body>
